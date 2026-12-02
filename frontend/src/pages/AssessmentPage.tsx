@@ -49,6 +49,7 @@ export function AssessmentPage() {
   const [errors, setErrors] = useState<BorrowerErrors>({})
   const [saveHistory, setSaveHistory] = useState(false)
   const [saveSnapshot, setSaveSnapshot] = useState(false)
+  const [saveShap, setSaveShap] = useState(false)
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null)
   const [submittedInput, setSubmittedInput] = useState<ReturnType<typeof validateBorrowerValues>['input']>(null)
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
@@ -85,6 +86,7 @@ export function AssessmentPage() {
       const result = await api.predict(validated.input, {
         persist: saveHistory,
         saveInputSnapshot: saveHistory && saveSnapshot,
+        saveShapExplanation: saveHistory && saveShap,
       })
       if (sequence !== requestSequence.current) return
       setPrediction(result)
@@ -159,13 +161,20 @@ export function AssessmentPage() {
             <label className="consent-option">
               <input type="checkbox" checked={saveHistory} onChange={(event) => {
                 setSaveHistory(event.target.checked)
-                if (!event.target.checked) setSaveSnapshot(false)
+                if (!event.target.checked) {
+                  setSaveSnapshot(false)
+                  setSaveShap(false)
+                }
               }} />
               <span><strong>Save this prediction to history</strong><small>Stores prediction metadata only. If MongoDB is unavailable, the prediction can still complete but will not be saved.</small></span>
             </label>
             <label className={`consent-option consent-option-nested ${!saveHistory ? 'consent-disabled' : ''}`}>
               <input type="checkbox" checked={saveSnapshot} disabled={!saveHistory} onChange={(event) => setSaveSnapshot(event.target.checked)} />
               <span><strong>Also save the ten input values</strong><small>Optional snapshot consent for reproducibility. No names or identity fields are included.</small></span>
+            </label>
+            <label className={`consent-option consent-option-nested ${!saveHistory ? 'consent-disabled' : ''}`}>
+              <input type="checkbox" checked={saveShap} disabled={!saveHistory} onChange={(event) => setSaveShap(event.target.checked)} />
+              <span><strong>Save this assessment’s individual SHAP explanation</strong><small>Stores feature contributions and model explanation metadata for later history review; transformed input values are excluded.</small></span>
             </label>
           </Card>
 
@@ -182,9 +191,9 @@ export function AssessmentPage() {
           <Card className="privacy-card">
             <div className="privacy-icon"><ShieldCheck size={18} aria-hidden="true" /></div>
             <h3>Privacy by default</h3>
-            <p>Inputs are sent to the local API only when you run an assessment. History saving is off unless you opt in. Input snapshots need separate consent.</p>
+            <p>Inputs are sent to the local API only when you run an assessment. History, input snapshots, and individual SHAP retention each require separate opt-in consent.</p>
             <div className="privacy-rule"><span />No identity fields</div>
-            <div className="privacy-rule"><span />Snapshots off by default</div>
+            <div className="privacy-rule"><span />History, snapshots, and SHAP off by default</div>
           </Card>
           <div className="inline-note"><strong>Academic estimate</strong><p>Results estimate serious delinquency within two years. Probability output is uncalibrated and is not a lending decision.</p><Link to="/insights">Review model limitations <ArrowRight size={13} /></Link></div>
         </aside>

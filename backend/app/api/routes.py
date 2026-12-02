@@ -280,8 +280,14 @@ async def predict_batch(
 
     artifacts = _get_artifacts(request)
     results = run_batch_prediction(artifacts, customers)
-    if original_row_numbers and len(original_row_numbers) != len(customers):
-        raise HTTPException(status_code=422, detail="original_row_numbers must match the number of valid predictions.")
+    if original_row_numbers and (
+        len(original_row_numbers) != len(customers)
+        or any(row < 1 for row in original_row_numbers)
+        or len(set(original_row_numbers)) != len(original_row_numbers)
+    ):
+        raise HTTPException(status_code=422, detail="original_row_numbers must be unique positive values matching the valid predictions.")
+    if submitted_rows is not None and submitted_rows != len(customers) + invalid_rows:
+        raise HTTPException(status_code=422, detail="submitted_rows must equal valid predictions plus invalid_rows.")
     source_rows = original_row_numbers or list(range(1, len(customers) + 1))
     batch_id = None
 
@@ -320,7 +326,7 @@ async def predict_batch(
                             "persisted": True,
                             "input_snapshot_saved": saved.save_input_snapshot,
                             "shap_explanation_saved": saved.save_shap_explanation,
-                            "batch_id": str(saved.batch_id) if saved.batch_id else None,
+                            "batch_id": saved.batch_id,
                             "original_row_number": saved.original_row_number,
                         }
                     )

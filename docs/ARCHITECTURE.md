@@ -20,18 +20,21 @@
 ## API contract
 - `GET /health`: separate model, SHAP and MongoDB readiness fields.
 - `GET /model-info`: immutable model name/version, target, threshold, calibration note and held-out test snapshot.
-- `POST /predict`, `POST /predict/batch`: existing inference behavior; optional `?persist=true&save_input_snapshot=false` best-effort history save.
+- `POST /predict`, `POST /predict/batch`: existing inference behavior; optional `?persist=true&save_input_snapshot=false&save_shap_explanation=false` history save. Batch requests can pass each valid input's original CSV row number and submitted/invalid row counts.
 - `POST /explain`: SHAP output on the raw log-odds scale.
-- `POST /predictions`, `POST /predictions/batch`: compute and persist prediction records (`save_input_snapshot` defaults to `false`).
-- `GET /predictions`: real saved history, paginated and filterable by `predicted_class` and `source`.
+- `POST /predictions`, `POST /predictions/batch`: compute and persist prediction records; snapshot and individual-SHAP retention each default to `false`.
+- `GET /predictions`: actual individual records, paginated and filterable by predicted class, source, ID search, and creation-date range. List results omit input snapshots and SHAP payloads.
+- `GET /predictions/batches`: paginated/searchable batch summaries; `GET /predictions/batches/{batch_id}` returns the summary and row-ordered child prediction summaries.
+- `GET /predictions/{id}`: lazy-load one prediction, including only explicitly consented input snapshot and individual SHAP explanation; `DELETE` removes that individual record. Batch deletion removes its metadata and remaining child records.
 - `GET /predictions/stats?range=7d|30d|all`: privacy-safe MongoDB aggregation for class counts/rate, UTC daily totals, single-vs-batch totals and ten probability buckets. It never loads input snapshots and returns `503` when the database is unavailable.
 - `GET /predictions/{id}`, `DELETE /predictions/{id}`: retrieve/delete a record by UUID.
 
 ## MongoDB persistence and privacy
-- Database and collection: configured database (default name `crediscope`) and `predictions` collection.
-- Indexes: `(created_at DESC, _id DESC)`, `(predicted_class ASC, created_at DESC)`, and `(source ASC, created_at DESC)`.
-- IDs are UUID strings; timestamps are UTC. Persisted fields include class, label, probability, threshold, model metadata, source and snapshot consent state.
+- Database collections: `predictions` for individual records and `prediction_batches` for batch-run metadata.
+- Indexes: prediction `(created_at DESC, _id DESC)`, `(predicted_class ASC, created_at DESC)`, `(source ASC, created_at DESC)`, `(batch_id ASC, original_row_number ASC)`; batch `(created_at DESC, _id DESC)`.
+- IDs are UUID strings; timestamps are UTC. Every persisted CSV prediction has its own ID, one shared unique `batch_id`, and original row number. Batch parent metadata is not inserted into the individual `predictions` collection, so overview statistics count children once.
 - By default, borrower inputs are not stored (`input_snapshot: null`). Store the ten validated feature values only when `save_input_snapshot=true`; no identity fields are accepted or collected.
+- Individual SHAP data is stored only when `save_shap_explanation=true`. Retain feature attributions and explanation metadata without transformed borrower feature values. List endpoints do not load either snapshot or SHAP details.
 - No seed data. History is empty until actual predictions are saved.
 - MongoDB unavailable: `/health` reports degraded and history routes return `503`; inference and SHAP remain usable.
 
@@ -50,13 +53,19 @@
 ## Frontend data flow
 - The typed API client reads `VITE_API_BASE_URL`, defaulting to `http://localhost:8000`.
 - Overview and System Information query `/health` and `/model-info`; API, artifact, and MongoDB states are shown separately. Model Insights reads the immutable repository evaluation and SHAP exports.
-- Individual and batch predictions call `/predict` and `/predict/batch`; persistence is disabled unless the user opts in. Snapshot persistence requires a second explicit consent choice. An individual assessment automatically calls `/explain` after a successful prediction; an explicit retry is offered only if that explanation request fails.
+- Individual and batch predictions call `/predict` and `/predict/batch`; history, input snapshot, and SHAP retention are separate optional consents, all off by default. An individual assessment automatically calls `/explain` after a successful prediction regardless of persistence consent; an explicit retry is offered only if that explanation request fails.
 - A successful individual assessment immediately calls `/explain` with the same validated input, independently of history or snapshot consent. The result summary compares the actual uncalibrated score with the response's saved threshold and horizon. Human-readable SHAP groups and top-five chart use that response's per-assessment factors; raw log-odds values are disclosed only in expandable technical details. Missing submitted values remain “Not provided”; transformed/imputed values are never represented as submitted inputs.
-- History detail does not recompute individual SHAP. If original SHAP values were not persisted (the current record contract), it states that the historical explanation cannot be reconstructed, even when an explicitly opted-in input snapshot exists. Model Insights' global SHAP summary remains separate from individual explanations.
-- History calls `/predictions` with page, page size, class and source filters, then uses the record GET/DELETE endpoints. API data only is shown; `503` is presented as unavailable, separately from an empty history.
+- History detail does not recompute individual SHAP. If original SHAP values were not persisted, it states that the historical explanation cannot be reconstructed, even when an explicitly opted-in input snapshot exists. When present, only that record's saved values are displayed. Model Insights' global SHAP summary remains separate from individual explanations.
+- History calls `/predictions` or `/predictions/batches` with pagination, ID search, class/source/date filters; batch rows lazy-load child summaries and child detail uses the same individual prediction endpoint. API data only is shown; `503` is presented as unavailable, separately from a valid empty result.
 - Overview requests `/predictions/stats` directly instead of deriving activity from a page of history. It supports 7-day, 30-day and all-time windows; refetches on a saved-history change event, manual refresh and a 30-second interval while open; and keeps unavailable database state distinct from a valid zero-record result. Activity charts use only saved MongoDB records; offline model metrics remain separately labeled.
 - CSV input is validated before submission; invalid rows are excluded from the batch request and shown with their source row number. Downloaded results contain only actual backend responses.
 - The backend remains usable for prediction and explanation without MongoDB. In that state, history reports unavailable and an opted-in persistence request can return an explicit warning; the frontend does not claim it was saved.
+
+## Unified prediction history and historical explanations
+- Consent controls are independent and default off: retain prediction metadata, retain the ten validated inputs, and retain an individual SHAP explanation. Snapshot or SHAP consent is meaningful only when the user also opts into history.
+- Batch metadata belongs to `prediction_batches`; individual rows belong to `predictions`, each with its own UUID, `batch_id`, and original CSV row number. Statistics count only the individual collection.
+- List responses intentionally omit the potentially sensitive/large snapshot and SHAP fields. `GET /predictions/{id}` retrieves these only for the selected item; batch detail returns row-ordered summaries, and each child is opened through that same individual endpoint.
+- Saved historical SHAP contains feature attribution and explanation metadata without transformed feature values. If an explanation was not saved, history never recalculates it from a snapshot; it shows an unavailable explanation message instead.
 
 ## Operations
 - Copy `backend/.env.example` to `backend/.env` and provide MongoDB settings locally. Never commit `.env` or credentials.

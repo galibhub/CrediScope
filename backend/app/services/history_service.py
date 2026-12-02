@@ -15,7 +15,7 @@ from app.core.logging import log_event
 from app.db.session import DatabaseManager, DatabaseUnavailableError
 from app.repositories.prediction_repository import PredictionRepository
 from app.schemas.history import (
-    BatchSavePredictionHistoryResponse, DeletePredictionResponse,
+    BatchSavePredictionHistoryResponse, DeletePredictionResponse, DeleteBatchPredictionResponse,
     BatchRunDetail, BatchRunSummary, DailyPredictionCount, PaginatedBatchRunsResponse, PaginatedPredictionHistoryResponse,
     PredictionHistoryItem, PredictionSourceCounts, PredictionStatsResponse,
     ProbabilityBucket,
@@ -68,6 +68,17 @@ def _build_document(*, artifacts: ModelArtifacts, borrower: BorrowerInput,
     }
 
 
+def _explanation_for_history(artifacts: ModelArtifacts, borrower: BorrowerInput) -> dict[str, Any]:
+    """Keep only consented SHAP attribution, not transformed borrower feature values."""
+    explanation = explain_one(artifacts, borrower).model_dump(mode="json")
+    for factor_group in ("top_factors", "all_factors"):
+        explanation[factor_group] = [
+            {key: value for key, value in factor.items() if key != "preprocessed_value"}
+            for factor in explanation[factor_group]
+        ]
+    return explanation
+
+
 def _map_error(exc: PyMongoError) -> Exception:
     if isinstance(exc, (AutoReconnect, ConnectionFailure, NetworkTimeout, ServerSelectionTimeoutError)):
         return DatabaseUnavailableError("MongoDB is currently unavailable.")
@@ -91,7 +102,7 @@ async def persist_computed_predictions(
         raise ValueError("Original row number count must match prediction count.")
     docs = []
     for index, (customer, prediction) in enumerate(zip(customers, predictions)):
-        explanation = explain_one(artifacts, customer).model_dump(mode="json") if save_shap_explanation else None
+        explanation = _explanation_for_history(artifacts, customer) if save_shap_explanation else None
         docs.append(_build_document(
             artifacts=artifacts, borrower=customer, prediction=prediction,
             save_input_snapshot=save_input_snapshot, source=source,
@@ -157,12 +168,16 @@ async def create_batch_prediction_records(db_manager: DatabaseManager, *, artifa
 
 async def list_predictions(db_manager: DatabaseManager, *, page: int = 1, page_size: int = 20,
                            predicted_class: Optional[Literal[0, 1]] = None,
-                           source: Optional[Literal["single", "batch"]] = None
+                           source: Optional[Literal["single", "batch"]] = None,
+                           search: Optional[str] = None,
+                           created_from: Optional[datetime] = None,
+                           created_to: Optional[datetime] = None,
                            ) -> PaginatedPredictionHistoryResponse:
     try:
         records, total = await PredictionRepository.list_paginated(
             db_manager, page=page, page_size=page_size,
-            predicted_class=predicted_class, source=source)
+            predicted_class=predicted_class, source=source, search=search,
+            date_from=created_from, date_to=created_to)
     except DatabaseUnavailableError:
         raise
     except PyMongoError as exc:
@@ -174,27 +189,51 @@ async def list_predictions(db_manager: DatabaseManager, *, page: int = 1, page_s
         privacy_notice=PRIVACY_NOTICE)
 
 
-async def list_batch_runs(db_manager: DatabaseManager, *, page: int = 1, page_size: int = 20) -> PaginatedBatchRunsResponse:
-    rows, total = await PredictionRepository.list_batches(db_manager, page=page, page_size=page_size)
+async def list_batch_runs(
+    db_manager: DatabaseManager, *, page: int = 1, page_size: int = 20,
+    search: Optional[str] = None,
+    created_from: Optional[datetime] = None,
+    created_to: Optional[datetime] = None,
+) -> PaginatedBatchRunsResponse:
+    try:
+        rows, total = await PredictionRepository.list_batches(
+            db_manager, page=page, page_size=page_size, search=search,
+            created_from=created_from, created_to=created_to)
+    except DatabaseUnavailableError:
+        raise
+    except PyMongoError as exc:
+        raise _map_error(exc) from exc
     pages = math.ceil(total / page_size) if total else 0
     items = [BatchRunSummary.model_validate({**row, "batch_id": row["_id"]}) for row in rows]
     return PaginatedBatchRunsResponse(items=items, total=total, page=page, page_size=page_size, total_pages=pages)
 
 
 async def get_batch_run(db_manager: DatabaseManager, *, batch_id: UUID) -> BatchRunDetail:
-    row = await PredictionRepository.get_batch(db_manager, batch_id)
-    if row is None:
-        raise PredictionNotFoundError(f"Batch {batch_id} was not found.")
-    predictions = await PredictionRepository.list_batch_predictions(db_manager, batch_id)
-    from app.schemas.history import PredictionHistorySummary
-    return BatchRunDetail(**{**row, "batch_id": row["_id"]}, predictions=[
-        PredictionHistorySummary.model_validate({**item, "id": item["_id"]}) for item in predictions])
+    try:
+        row = await PredictionRepository.get_batch(db_manager, batch_id)
+        if row is None:
+            raise PredictionNotFoundError(f"Batch {batch_id} was not found.")
+        predictions = await PredictionRepository.list_batch_predictions(db_manager, batch_id)
+        from app.schemas.history import PredictionHistorySummary
+        return BatchRunDetail(**{**row, "batch_id": row["_id"]}, predictions=[
+            PredictionHistorySummary.model_validate({**item, "id": item["_id"]}) for item in predictions])
+    except (DatabaseUnavailableError, PredictionNotFoundError):
+        raise
+    except PyMongoError as exc:
+        raise _map_error(exc) from exc
 
 
-async def delete_batch_run(db_manager: DatabaseManager, *, batch_id: UUID) -> None:
-    deleted = await PredictionRepository.delete_batch(db_manager, batch_id)
+async def delete_batch_run(db_manager: DatabaseManager, *, batch_id: UUID) -> DeleteBatchPredictionResponse:
+    try:
+        deleted, deleted_predictions = await PredictionRepository.delete_batch(db_manager, batch_id)
+    except DatabaseUnavailableError:
+        raise
+    except PyMongoError as exc:
+        raise _map_error(exc) from exc
     if not deleted:
         raise PredictionNotFoundError(f"Batch {batch_id} was not found.")
+    return DeleteBatchPredictionResponse(
+        deleted=True, batch_id=batch_id, deleted_predictions=deleted_predictions)
 
 
 async def get_prediction(db_manager: DatabaseManager, *, record_id: UUID) -> PredictionHistoryItem:
@@ -211,8 +250,16 @@ async def get_prediction(db_manager: DatabaseManager, *, record_id: UUID) -> Pre
 
 async def delete_prediction(db_manager: DatabaseManager, *, record_id: UUID) -> DeletePredictionResponse:
     try:
+        item = await PredictionRepository.get_by_id(db_manager, record_id)
+        if item is None:
+            raise PredictionNotFoundError(f"Prediction record {record_id} was not found.")
         deleted = await PredictionRepository.delete_by_id(db_manager, record_id)
+        batch_id = item.get("batch_id")
+        if deleted and batch_id and db_manager.batches is not None:
+            await PredictionRepository.refresh_batch_summary(db_manager, UUID(batch_id))
     except DatabaseUnavailableError:
+        raise
+    except PredictionNotFoundError:
         raise
     except PyMongoError as exc:
         raise _map_error(exc) from exc

@@ -42,7 +42,19 @@ class FakeCollection:
     async def insert_one(self, doc): self.docs[doc["_id"]] = deepcopy(doc)
     async def insert_many(self, docs, ordered=True):
         for doc in docs: await self.insert_one(doc)
-    def _matches(self, doc, query): return all(doc.get(k) == v for k, v in query.items())
+    def _matches(self, doc, query):
+        import re
+        for key, value in query.items():
+            if key == "$or":
+                if not any(self._matches(doc, item) for item in value): return False
+            elif isinstance(value, dict) and "$regex" in value:
+                if not re.search(value["$regex"], str(doc.get(key, "")), re.IGNORECASE): return False
+            elif isinstance(value, dict) and ("$gte" in value or "$lte" in value):
+                actual = doc.get(key)
+                if actual is None or ("$gte" in value and actual < value["$gte"]) or ("$lte" in value and actual > value["$lte"]): return False
+            elif doc.get(key) != value:
+                return False
+        return True
     async def count_documents(self, query): return sum(self._matches(d, query) for d in self.docs.values())
     def find(self, query): return FakeCursor([deepcopy(d) for d in self.docs.values() if self._matches(d, query)])
     async def find_one(self, query):
@@ -52,6 +64,15 @@ class FakeCollection:
         if doc is None: return type("Result", (), {"deleted_count": 0})()
         del self.docs[doc["_id"]]
         return type("Result", (), {"deleted_count": 1})()
+    async def delete_many(self, query):
+        matches = [key for key, doc in self.docs.items() if self._matches(doc, query)]
+        for key in matches: del self.docs[key]
+        return type("Result", (), {"deleted_count": len(matches)})()
+    async def update_one(self, query, update):
+        doc = await self.find_one(query)
+        if doc is None: return type("Result", (), {"modified_count": 0})()
+        self.docs[doc["_id"]].update(update.get("$set", {}))
+        return type("Result", (), {"modified_count": 1})()
     async def aggregate(self, pipeline):
         match = pipeline[0].get("$match", {}).get("created_at", {}) if "$match" in pipeline[0] else {}
         rows = [doc for doc in self.docs.values()
@@ -87,15 +108,15 @@ class FakeCollection:
 
 class FakeClient:
     def __init__(self, uri, **kwargs):
-        self.uri = uri; self.admin = self; self.collection = FakeCollection(); self.closed = False
+        self.uri = uri; self.admin = self; self.collections = {}; self.closed = False
     async def command(self, command): return {"ok": 1}
-    def __getitem__(self, name): return FakeDatabase(self.collection)
+    def __getitem__(self, name): return FakeDatabase(self.collections)
     def close(self): self.closed = True
 
 
 class FakeDatabase:
-    def __init__(self, collection): self.collection = collection
-    def __getitem__(self, name): return self.collection
+    def __init__(self, collections): self.collections = collections
+    def __getitem__(self, name): return self.collections.setdefault(name, FakeCollection())
 
 
 @pytest.fixture()
@@ -117,8 +138,9 @@ def test_lifespan_ping_indexes_and_health_are_separate(client):
     manager = client.app.state.db_manager
     assert {name for _, name in manager.predictions.indexes} == {
         "ix_predictions_created_at_id", "ix_predictions_class_created_at",
-        "ix_predictions_source_created_at",
+        "ix_predictions_source_created_at", "ix_predictions_batch_row",
     }
+    assert {name for _, name in manager.batches.indexes} == {"ix_prediction_batches_created_at_id"}
 
 
 def test_history_create_opt_out_opt_in_pagination_filter_get_delete(client):
@@ -137,6 +159,129 @@ def test_history_create_opt_out_opt_in_pagination_filter_get_delete(client):
     assert client.delete(f"/predictions/{b['id']}").status_code == 200
     assert client.get(f"/predictions/{b['id']}").status_code == 404
     assert client.delete(f"/predictions/{uuid4()}").status_code == 404
+
+
+def test_shap_consent_is_independent_and_historical_explanation_is_retrievable(client):
+    response = client.post(
+        "/predict?persist=true&save_input_snapshot=false&save_shap_explanation=true",
+        json=BORROWER,
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["persisted"] is True
+    assert result["input_snapshot_saved"] is False
+    assert result["shap_explanation_saved"] is True
+
+    detail = client.get(f"/predictions/{result['prediction_id']}").json()
+    assert detail["input_snapshot"] is None
+    assert detail["save_shap_explanation"] is True
+    explanation = detail["individual_shap"]
+    assert explanation["all_factors"]
+    assert explanation["raw_model_output"]
+    assert all("shap_value" in factor for factor in explanation["all_factors"])
+    assert all("preprocessed_value" not in factor for factor in explanation["all_factors"])
+
+
+def test_batch_history_groups_unique_rows_and_deletes_consistently(client):
+    response = client.post(
+        "/predict/batch?persist=true&save_input_snapshot=true"
+        "&save_shap_explanation=true&original_row_numbers=2"
+        "&original_row_numbers=5&submitted_rows=4&invalid_rows=2",
+        json=[BORROWER, BORROWER],
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["batch_id"]
+    assert len({item["prediction_id"] for item in body["results"]}) == 2
+    assert {item["batch_id"] for item in body["results"]} == {body["batch_id"]}
+    assert [item["original_row_number"] for item in body["results"]] == [2, 5]
+    assert all(item["shap_explanation_saved"] for item in body["results"])
+    first_page = client.get("/predictions?source=batch&page=1&page_size=1").json()
+    second_page = client.get("/predictions?source=batch&page=2&page_size=1").json()
+    assert first_page["total"] == second_page["total"] == 2
+    assert first_page["total_pages"] == 2
+    assert first_page["items"][0]["id"] != second_page["items"][0]["id"]
+    assert "input_snapshot" not in first_page["items"][0]
+    assert "individual_shap" not in first_page["items"][0]
+    now = datetime.now(timezone.utc)
+    date_filtered = client.get("/predictions", params={
+        "source": "batch",
+        "created_from": (now - timedelta(days=1)).isoformat(),
+        "created_to": (now + timedelta(days=1)).isoformat(),
+    }).json()
+    assert date_filtered["total"] == 2
+    assert client.get("/predictions", params={
+        "created_from": (now + timedelta(days=1)).isoformat(),
+        "created_to": now.isoformat(),
+    }).status_code == 422
+
+    summary = client.get("/predictions/batches?page=1&page_size=1").json()
+    assert summary["total"] == 1
+    batch = summary["items"][0]
+    assert batch["batch_id"] == body["batch_id"]
+    assert batch["total_rows_submitted"] == 4
+    assert batch["valid_predictions"] == 2 and batch["invalid_rows"] == 2
+    assert batch["class_0_count"] + batch["class_1_count"] == 2
+    assert client.get(f"/predictions/batches?search={body['batch_id'][:8]}").json()["total"] == 1
+
+    detail = client.get(f"/predictions/batches/{body['batch_id']}").json()
+    assert [item["original_row_number"] for item in detail["predictions"]] == [2, 5]
+    assert len({item["id"] for item in detail["predictions"]}) == 2
+    first_id = body["results"][0]["prediction_id"]
+    first_detail = client.get(f"/predictions/{first_id}").json()
+    assert first_detail["batch_id"] == body["batch_id"]
+    assert first_detail["individual_shap"]["all_factors"]
+
+    # Statistics count individual rows, never their batch metadata document.
+    assert client.get("/predictions/stats?range=all").json()["total_predictions"] == 2
+    assert client.get(f"/predictions?source=batch&search={body['batch_id'][:8]}").json()["total"] == 2
+    assert client.delete(f"/predictions/{first_id}").status_code == 200
+    updated = client.get(f"/predictions/batches/{body['batch_id']}").json()
+    assert updated["valid_predictions"] == 1
+    assert updated["class_0_count"] + updated["class_1_count"] == 1
+    assert client.get("/predictions/stats?range=all").json()["total_predictions"] == 1
+
+    deleted = client.delete(f"/predictions/batches/{body['batch_id']}").json()
+    assert deleted == {"deleted": True, "batch_id": body["batch_id"], "deleted_predictions": 1}
+    assert client.get("/predictions/batches").json()["total"] == 0
+    assert client.get("/predictions/stats?range=all").json()["total_predictions"] == 0
+
+
+def test_each_persisted_batch_execution_gets_a_distinct_id(client):
+    results = [
+        client.post("/predict/batch?persist=true", json=[BORROWER]).json()
+        for _ in range(2)
+    ]
+    assert all(result["batch_id"] for result in results)
+    assert results[0]["batch_id"] != results[1]["batch_id"]
+    assert results[0]["results"][0]["prediction_id"] != results[1]["results"][0]["prediction_id"]
+
+
+def test_legacy_history_record_defaults_new_batch_and_shap_fields(client):
+    record_id = str(uuid4())
+    client.app.state.db_manager.predictions.docs[record_id] = {
+        "_id": record_id,
+        "created_at": datetime.now(timezone.utc),
+        "predicted_class": 0,
+        "prediction_label": "Serious Delinquency Not Predicted",
+        "estimated_probability": 0.04,
+        "decision_threshold": EXPECTED_THRESHOLD,
+        "model_name": "XGBoost",
+        "model_version": "1.0.0",
+        "calibration_status": "Uncalibrated",
+        "prediction_period": "Within 2 Years",
+        "source": "single",
+        "save_input_snapshot": False,
+        "input_snapshot": None,
+    }
+    summary = client.get("/predictions").json()["items"][0]
+    assert summary["id"] == record_id
+    assert summary["save_shap_explanation"] is False
+    assert summary["batch_id"] is None
+    assert summary["original_row_number"] is None
+    detail = client.get(f"/predictions/{record_id}").json()
+    assert detail["individual_shap"] is None
+    assert detail["input_snapshot"] is None
 
 
 def test_batch_and_optional_persist_keep_prediction_endpoints_available(client):

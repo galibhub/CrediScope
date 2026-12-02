@@ -38,10 +38,15 @@ export function BatchAssessmentPage() {
   const [requestError, setRequestError] = useState('')
   const [saveHistory, setSaveHistory] = useState(false)
   const [saveSnapshots, setSaveSnapshots] = useState(false)
+  const [saveShap, setSaveShap] = useState(false)
   const [success, setSuccess] = useState('')
 
   const validRows = parsed?.rows.filter((row) => row.input && Object.keys(row.errors).length === 0) ?? []
   const invalidRows = parsed?.rows.filter((row) => !row.input || Object.keys(row.errors).length > 0) ?? []
+  const savedDataLabels = [
+    completed.some(({ prediction }) => prediction.input_snapshot_saved) ? 'input snapshots' : null,
+    completed.some(({ prediction }) => prediction.shap_explanation_saved) ? 'individual SHAP explanations' : null,
+  ].filter((label): label is string => label !== null)
 
   const readFile = async (file?: File) => {
     setParsed(null)
@@ -82,6 +87,10 @@ export function BatchAssessmentPage() {
       const response = await api.predictBatch(validRows.map((row) => row.input!), {
         persist: saveHistory,
         saveInputSnapshot: saveHistory && saveSnapshots,
+        saveShapExplanation: saveHistory && saveShap,
+        originalRowNumbers: validRows.map((row) => row.rowNumber),
+        submittedRows: parsed.rows.length,
+        invalidRows: invalidRows.length,
       })
       if (response.results.length !== validRows.length) throw new Error('The API result count did not match the submitted valid rows.')
       const nextCompleted = validRows.map((row, index) => ({ row, prediction: response.results[index] }))
@@ -140,7 +149,7 @@ export function BatchAssessmentPage() {
             <div><span className="guidance-number">03</span><p>Delay codes 96 and 98 are invalid. Leave unknown counts blank.</p></div>
             <div><span className="guidance-number">04</span><p>Invalid rows are shown and excluded; valid rows can still be assessed.</p></div>
           </div>
-          <div className="notice-row"><Info size={15} aria-hidden="true" /><span>Inputs are not saved unless you opt in below. Saving snapshots requires separate consent.</span></div>
+          <div className="notice-row"><Info size={15} aria-hidden="true" /><span>History, input snapshots, and individual SHAP retention each default off and require separate consent.</span></div>
         </Card>
       </div>
 
@@ -148,8 +157,9 @@ export function BatchAssessmentPage() {
         <Card className="batch-options-card">
           <CardHeader title="Prediction and history options" description="History is opt-in and is independent from running predictions." />
           <div className="batch-options-row">
-            <label className="consent-option"><input type="checkbox" checked={saveHistory} onChange={(event) => { setSaveHistory(event.target.checked); if (!event.target.checked) setSaveSnapshots(false) }} /><span><strong>Save these predictions to history</strong><small>Metadata only by default. If MongoDB is not available, results still return without a history save.</small></span></label>
+            <label className="consent-option"><input type="checkbox" checked={saveHistory} onChange={(event) => { setSaveHistory(event.target.checked); if (!event.target.checked) { setSaveSnapshots(false); setSaveShap(false) } }} /><span><strong>Save these predictions to history</strong><small>Metadata only by default. If MongoDB is not available, results still return without a history save.</small></span></label>
             <label className={`consent-option ${!saveHistory ? 'consent-disabled' : ''}`}><input type="checkbox" disabled={!saveHistory} checked={saveSnapshots} onChange={(event) => setSaveSnapshots(event.target.checked)} /><span><strong>Also save borrower input snapshots</strong><small>Explicitly saves validated input values for reproducibility.</small></span></label>
+            <label className={`consent-option ${!saveHistory ? 'consent-disabled' : ''}`}><input type="checkbox" disabled={!saveHistory} checked={saveShap} onChange={(event) => setSaveShap(event.target.checked)} /><span><strong>Save individual SHAP explanations</strong><small>Stores feature contributions and model explanation metadata for later history review; transformed input values are excluded.</small></span></label>
           </div>
           <div className="batch-submit-row">
             <div className="batch-validation-counts">
@@ -165,7 +175,7 @@ export function BatchAssessmentPage() {
           {requestError && <ErrorState title="Batch request failed" description={requestError} />}
           {success && <div className="success-notice" role="status"><CheckCircle2 size={16} />{success}</div>}
           {saveHistory && completed.length > 0 && completed.some(({ prediction }) => !prediction.persisted) && <div className="inline-error" role="status"><AlertCircle size={15} />Batch predictions completed, but one or more records were not saved. Check API/MongoDB availability; no save is claimed.</div>}
-          {saveHistory && completed.length > 0 && completed.every(({ prediction }) => prediction.persisted) && <div className="success-notice" role="status"><CheckCircle2 size={15} />All results were saved to history{completed.some(({ prediction }) => prediction.input_snapshot_saved) ? ' with the opted-in input snapshots' : ' as metadata only'}.</div>}
+          {saveHistory && completed.length > 0 && completed.every(({ prediction }) => prediction.persisted) && <div className="success-notice" role="status"><CheckCircle2 size={15} />All results were saved to history. {savedDataLabels.length ? `Also saved with separate consent: ${savedDataLabels.join(' and ')}.` : 'Only prediction metadata was saved.'}</div>}
         </Card>
       )}
 

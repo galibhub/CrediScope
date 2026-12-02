@@ -39,9 +39,10 @@ A serious fintech/research analytics workspace: quiet confidence, legibility, pr
 - Do not generate demo records to fill the table.
 
 ## History page
-- Search/filter/pagination only for actual saved rows.
-- Clear no-history state and a short note about what is saved.
-- Provide delete controls. No identities or personally identifying fields.
+- Provide distinct All Predictions, Individual Assessments, and Batch Assessments views with search, class/date filtering, and pagination.
+- Show batch summaries separately from their individual CSV-row predictions; opening any child prediction uses the standard individual detail panel.
+- Detail shows the actual saved class, uncalibrated score, exact threshold, time, interpretation, consented inputs, and saved per-prediction SHAP contributions. Explain when historical inputs or SHAP are unavailable; never reconstruct or substitute global SHAP.
+- Provide delete controls for an individual prediction or whole batch. Show only API records and no identities or personally identifying fields.
 
 ## Model Insights page
 - Tabs/sections for test metrics, confusion matrix, global SHAP, saved validation waterfall example, model/threshold details and limitations.

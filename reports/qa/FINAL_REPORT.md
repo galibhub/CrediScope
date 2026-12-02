@@ -60,6 +60,17 @@ Representative screenshots: [Overview desktop](final-production/overview-desktop
 - Static YAML/build wiring and env-file exclusions passed Python YAML validation.
 - `docker --version` returned `command not found`. Docker image builds, Compose startup, and container runtime behavior were therefore **not tested**.
 
+## Unified history and explainability verification — 2026-12-02
+
+- Backend: `cd backend && .venv/bin/pytest -q` — **53 passed**, one existing Starlette `TestClient`/httpx deprecation warning. `cd backend && .venv/bin/python -m compileall -q app tests` passed.
+- Frontend: `cd frontend && npm test -- --run` — **29 passed across 7 files**. `npm run typecheck`, `npm run lint`, and `npm run build` all passed.
+- `git diff --check` passed. The first regression attempt exposed a stale assertion expecting only three MongoDB indexes; it was updated to include the batch-row and separate batch-summary indexes, and the final full backend suite passed.
+- Mock-backed integration tests verified three independent default-off consent choices, saved SHAP retrieval without transformed input values, missing SHAP/snapshot and backward-compatible records, unique batch and prediction IDs, original CSV row numbers, batch grouping, search/pagination/deletion, and that dashboard counts exclude separate batch metadata.
+- The full backend suite reported no skips, so its two existing `MONGODB_URI`-gated round-trip/statistics checks also ran and cleaned their temporary documents. No separate browser/manual Atlas persistence was performed.
+- Browser smoke test ran against an isolated FastAPI server on `127.0.0.1:8001` with `MONGODB_URI` empty and Vite on `127.0.0.1:5180`. `/health` confirmed model/SHAP ready and MongoDB not configured; history returned the expected `503` unavailable state rather than a false empty state. All Predictions/Individual/Batch views loaded; mobile document width was 375px at a 390px viewport. The browser test did not write records or contact Atlas.
+- The smoke-test API initially rejected the temporary Vite origin under the project's default CORS allowlist; restarting that isolated process with the temporary origin resolved it. No repository CORS defaults were changed.
+- No model, preprocessing, threshold, SHAP reference artifact, feature order or held-out evaluation metric was changed. No deployment or commit was performed.
+
 ## Interim findings and remaining limitations
 
 - An early browser runner had a test-harness CSV download polling error; its temporary records were identified by their synthetic test signature and deleted. A subsequent full rerun passed and independently confirmed cleanup. This did not alter application records outside that test batch.

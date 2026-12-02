@@ -1,5 +1,14 @@
 # Decisions Log
 
+## 2026-12-02 — Unified history, batch identity, and historical SHAP consent
+- **Keep history, input snapshots, and SHAP retention as three independent opt-ins:** Turning off history clears/disables dependent stored-data choices. Predictions and the immediate single-assessment `/explain` request continue without history persistence.
+- **Store batch metadata separately from prediction records:** Each persisted batch has a unique parent `batch_id`; every valid CSV row is a separately UUID-addressable child with its original row number. Dashboard aggregation reads only the `predictions` collection and therefore counts each actual prediction once.
+- **Persist only consented SHAP attribution, not transformed input values:** Save individual class/score/threshold/horizon and SHAP factors only on explicit SHAP consent; remove preprocessed feature values from the stored explanation. List APIs return summaries and detail retrieval lazy-loads snapshots/SHAP.
+- **Never reconstruct missing historical explanations:** If a saved record has no SHAP response, explain that it is unavailable—even if its input snapshot exists. Do not call `/explain` from history detail and do not substitute global validation SHAP.
+- **Keep legacy history records readable:** New batch and SHAP fields default to null/false for older documents. Date and ID search are additive API parameters; existing pagination/filter contracts remain available.
+- **Maintain grouped batch summary after child deletion:** Recompute valid/class totals from remaining child records; deleting a batch removes its summary and any remaining children. This keeps the batch summary and overview counts aligned.
+- **Verification:** Backend regression, front-end tests/type/lint/build and isolated database-disabled browser smoke passed. The full backend suite also ran its existing URI-gated MongoDB round-trip/statistics tests, which clean up their temporary records; no extra browser/manual Atlas write was made.
+
 ## 2026-12-02 — Dynamic individual prediction explanation
 - **Treat `/predict` and `/explain` as separate actual model responses:** On successful single prediction, call `/explain` with the same validated in-memory input immediately. This does not require or trigger history persistence; history and snapshot consent remain independent.
 - **Map returned transformed names centrally, but source display values only from submitted input:** Strip documented `other__`/`payment__` prefixes, map feature labels centrally, derive total/any-delay values only when all three delay counts are supplied, and display missingness indicators against the original nullable input. Never display `preprocessed_value` as a borrower value.

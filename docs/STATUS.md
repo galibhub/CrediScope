@@ -1,6 +1,17 @@
 # Project Status
 
-Last updated: 2026-12-02 (Phase 6 dynamic human-readable individual prediction and SHAP explanation complete)
+Last updated: 2026-12-02 (Phase 7 unified prediction history and historical explainability complete)
+
+## Phase 7 — Unified prediction history and historical explainability — complete (2026-12-02)
+- Added additive, backward-compatible history filters for ID search and creation-date range; list responses remain summary-only, while per-prediction snapshots and SHAP load only from the detail endpoint. Batch summaries and details have separate paginated/searchable endpoints.
+- Each saved batch execution receives a unique `batch_id`; every valid CSV row is a UUID-addressable prediction with its original CSV row number. Batch parent metadata is stored in `prediction_batches`, separate from `predictions`, so operational statistics count individual predictions exactly once.
+- Added independent default-off consent controls for prediction history, input snapshots and saved individual SHAP. SHAP persistence retains attribution/explanation metadata but omits transformed feature values; inference and immediate SHAP still work without saving history.
+- History now offers All Predictions, Individual Assessments and Batch Assessments views, ID/date/class filters, pagination, individual and batch deletion, grouped batch children, and the same individual detail view for a prediction opened from a batch.
+- Historical details show class, score, threshold, timestamp, horizon, interpretation, consented inputs and the same record's saved SHAP factors/top five when available. They clearly report missing SHAP and never recalculate from an input snapshot or substitute global SHAP.
+- Added backend tests for unique batch and child IDs, row grouping/number preservation, batch statistics not double-counting parents, SHAP retrieval and minimization, missing/legacy fields, filtering/pagination, deletion and consent combinations. Frontend tests cover each consent, search/source filters, batch expansion, opening child detail, saved SHAP and unavailable explanations.
+- Verification: `cd backend && .venv/bin/pytest -q` — **53 passed**, one existing Starlette `TestClient`/httpx deprecation warning. The two existing URI-gated MongoDB integration tests ran and cleaned their temporary records. `cd frontend && npm test -- --run` — **29 passed across 7 files**. `npm run typecheck`, `npm run lint`, `npm run build`, backend `compileall`, and `git diff --check` all passed.
+- Isolated browser smoke test used loopback API/UI ports with `MONGODB_URI` empty: model and SHAP readiness were healthy; history correctly returned `503` and rendered the explicit unavailable state; all three views loaded and the 390px mobile history view had no horizontal overflow. No browser-driven Atlas call or database write occurred.
+- The baseline regression first caught an outdated assertion that expected only three MongoDB indexes; the assertion now covers the new batch-row and batch-metadata indexes. The final full suite passes. Immutable model, preprocessing, threshold, SHAP artifacts and evaluation reports were not modified.
 
 ## Phase 6 — Dynamic human-readable individual prediction and SHAP — complete (2026-12-02)
 - Single-assessment result now interprets the actual `/predict` response and the same submitted input: class, uncalibrated score, saved threshold (including exact stored float), above/below/at-threshold comparison, percentage-point distance, returned horizon, supplied-input count, and research/non-lending limitations.
@@ -23,8 +34,8 @@ Last updated: 2026-12-02 (Phase 6 dynamic human-readable individual prediction a
 
 ## Verified in the workspace
 - The immutable pipeline, preprocessing, model files, threshold `0.16866935789585114`, SHAP artifacts, input feature order, reports and held-out metrics are unchanged.
-- FastAPI uses PyMongo `AsyncMongoClient` through an async lifespan. It configures `MONGODB_URI` and `MONGODB_DATABASE`, pings MongoDB, creates three history indexes, and closes the client on shutdown.
-- Prediction history uses the `predictions` collection with UUID string identifiers, UTC timestamps, metadata-only default storage, explicit opt-in borrower snapshots, pagination, filters, retrieval and deletion.
+- FastAPI uses PyMongo `AsyncMongoClient` through an async lifespan. It configures `MONGODB_URI` and `MONGODB_DATABASE`, pings MongoDB, creates four prediction indexes plus the batch-summary index, and closes the client on shutdown.
+- Prediction history uses separate `predictions` and `prediction_batches` collections, UUID identifiers, UTC timestamps, default-off history/snapshot/SHAP consent, ID/date/class/source filters, pagination, lazy detail, batch grouping and deletion.
 - `/health` reports model, SHAP and MongoDB states separately. Prediction and explanation routes remain available when MongoDB is unconfigured or unavailable; history endpoints return `503`.
 - `docker-compose.yml` now provides an optional local MongoDB service. No MongoDB URI or credentials are committed.
 - PostgreSQL runtime code and dependencies have been removed. The Phase 3 React foundation is integrated with the existing FastAPI contracts in Phase 4.

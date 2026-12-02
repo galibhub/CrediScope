@@ -1,6 +1,7 @@
 """MongoDB repository for prediction history records."""
 
 from datetime import datetime, timedelta, timezone
+import re
 from typing import Any, Optional
 from uuid import UUID
 
@@ -130,8 +131,11 @@ class PredictionRepository:
         if batch_id is not None:
             query["batch_id"] = str(batch_id)
         if search:
-            escaped = search.strip()
-            query["$or"] = [{"_id": escaped}, {"batch_id": escaped}]
+            escaped = re.escape(search.strip())
+            query["$or"] = [
+                {"_id": {"$regex": escaped, "$options": "i"}},
+                {"batch_id": {"$regex": escaped, "$options": "i"}},
+            ]
         collection = _collection(manager)
         total = await collection.count_documents(query)
         direction = 1 if sort_order == "asc" else -1
@@ -161,11 +165,26 @@ class PredictionRepository:
         return item
 
     @staticmethod
-    async def list_batches(manager: Any, *, page: int, page_size: int) -> tuple[list[dict[str, Any]], int]:
+    async def list_batches(
+        manager: Any, *, page: int, page_size: int,
+        search: Optional[str] = None,
+        created_from: Optional[datetime] = None,
+        created_to: Optional[datetime] = None,
+    ) -> tuple[list[dict[str, Any]], int]:
         if manager.batches is None:
             raise DatabaseUnavailableError("MongoDB batch metadata collection is unavailable.")
-        total = int(await manager.batches.count_documents({}))
-        cursor = manager.batches.find({}).sort([("created_at", -1), ("_id", -1)]).skip((page - 1) * page_size).limit(page_size)
+        query: dict[str, Any] = {}
+        if created_from is not None or created_to is not None:
+            query["created_at"] = {
+                **({"$gte": created_from} if created_from else {}),
+                **({"$lte": created_to} if created_to else {}),
+            }
+        if search:
+            query["_id"] = {"$regex": re.escape(search.strip()), "$options": "i"}
+        total = int(await manager.batches.count_documents(query))
+        cursor = manager.batches.find(query).sort(
+            [("created_at", -1), ("_id", -1)]
+        ).skip((page - 1) * page_size).limit(page_size)
         return await cursor.to_list(length=page_size), total
 
     @staticmethod
@@ -181,9 +200,28 @@ class PredictionRepository:
         return await cursor.to_list(length=500)
 
     @staticmethod
-    async def delete_batch(manager: Any, batch_id: UUID) -> bool:
+    async def delete_batch(manager: Any, batch_id: UUID) -> tuple[bool, int]:
         if manager.batches is None:
             raise DatabaseUnavailableError("MongoDB batch metadata collection is unavailable.")
-        await _collection(manager).delete_many({"batch_id": str(batch_id)})
+        if await manager.batches.find_one({"_id": str(batch_id)}) is None:
+            return False, 0
+        predictions = await _collection(manager).delete_many({"batch_id": str(batch_id)})
         result = await manager.batches.delete_one({"_id": str(batch_id)})
-        return result.deleted_count == 1
+        return result.deleted_count == 1, int(predictions.deleted_count)
+
+    @staticmethod
+    async def refresh_batch_summary(manager: Any, batch_id: UUID) -> None:
+        if manager.batches is None:
+            raise DatabaseUnavailableError("MongoDB batch metadata collection is unavailable.")
+        predictions = await PredictionRepository.list_batch_predictions(manager, batch_id)
+        class_1_count = sum(item.get("predicted_class") == 1 for item in predictions)
+        total = len(predictions)
+        await manager.batches.update_one(
+            {"_id": str(batch_id)},
+            {"$set": {
+                "valid_predictions": total,
+                "class_0_count": total - class_1_count,
+                "class_1_count": class_1_count,
+                "positive_prediction_rate": class_1_count / total if total else 0.0,
+            }},
+        )

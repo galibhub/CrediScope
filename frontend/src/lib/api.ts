@@ -26,12 +26,16 @@ export type PredictionResponse = {
   prediction_id: string | null
   persisted: boolean
   input_snapshot_saved: boolean
+  shap_explanation_saved: boolean
   persistence_warning: string | null
+  batch_id: string | null
+  original_row_number: number | null
 }
 
 export type BatchPredictionResponse = {
   total_customers: number
   results: PredictionResponse[]
+  batch_id: string | null
 }
 
 export type ShapFactor = {
@@ -39,7 +43,7 @@ export type ShapFactor = {
   feature_label: string
   shap_value: number
   direction: 'increases_default_score' | 'decreases_default_score' | 'no_material_change'
-  preprocessed_value: number
+  preprocessed_value?: number
 }
 
 export type ExplanationResponse = {
@@ -95,7 +99,7 @@ export type ModelInfoResponse = {
   notice: string
 }
 
-export type PredictionHistoryItem = {
+export type PredictionHistorySummary = {
   id: string
   created_at: string
   predicted_class: 0 | 1
@@ -108,11 +112,18 @@ export type PredictionHistoryItem = {
   prediction_period: string
   source: 'single' | 'batch'
   save_input_snapshot: boolean
+  save_shap_explanation: boolean
+  batch_id: string | null
+  original_row_number: number | null
+}
+
+export type PredictionHistoryItem = PredictionHistorySummary & {
   input_snapshot: BorrowerInput | null
+  individual_shap: ExplanationResponse | null
 }
 
 export type PaginatedHistoryResponse = {
-  items: PredictionHistoryItem[]
+  items: PredictionHistorySummary[]
   total: number
   page: number
   page_size: number
@@ -125,6 +136,30 @@ export type HistoryFilters = {
   pageSize?: number
   predictedClass?: 0 | 1
   source?: 'single' | 'batch'
+  search?: string
+  createdFrom?: string
+  createdTo?: string
+}
+
+export type BatchRunSummary = {
+  batch_id: string
+  created_at: string
+  total_rows_submitted: number
+  valid_predictions: number
+  invalid_rows: number
+  class_0_count: number
+  class_1_count: number
+  positive_prediction_rate: number
+  model_name: string
+  model_version: string
+}
+export type BatchRunDetail = BatchRunSummary & { predictions: PredictionHistorySummary[] }
+export type PaginatedBatchRunsResponse = {
+  items: BatchRunSummary[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
 }
 
 export type PredictionStatsRange = '7d' | '30d' | 'all'
@@ -187,18 +222,34 @@ const jsonPost = (body: unknown): RequestInit => ({
 export const api = {
   health: () => request<HealthResponse>('/health', undefined, true),
   modelInfo: () => request<ModelInfoResponse>('/model-info'),
-  predict: (input: BorrowerInput, options: { persist?: boolean; saveInputSnapshot?: boolean } = {}) => {
+  predict: (input: BorrowerInput, options: {
+    persist?: boolean
+    saveInputSnapshot?: boolean
+    saveShapExplanation?: boolean
+  } = {}) => {
     const query = new URLSearchParams({
       persist: String(options.persist ?? false),
       save_input_snapshot: String(options.saveInputSnapshot ?? false),
+      save_shap_explanation: String(options.saveShapExplanation ?? false),
     })
     return request<PredictionResponse>(`/predict?${query}`, jsonPost(input))
   },
-  predictBatch: (inputs: BorrowerInput[], options: { persist?: boolean; saveInputSnapshot?: boolean } = {}) => {
+  predictBatch: (inputs: BorrowerInput[], options: {
+    persist?: boolean
+    saveInputSnapshot?: boolean
+    saveShapExplanation?: boolean
+    originalRowNumbers?: number[]
+    submittedRows?: number
+    invalidRows?: number
+  } = {}) => {
     const query = new URLSearchParams({
       persist: String(options.persist ?? false),
       save_input_snapshot: String(options.saveInputSnapshot ?? false),
+      save_shap_explanation: String(options.saveShapExplanation ?? false),
     })
+    options.originalRowNumbers?.forEach((row) => query.append('original_row_numbers', String(row)))
+    if (options.submittedRows !== undefined) query.set('submitted_rows', String(options.submittedRows))
+    if (options.invalidRows !== undefined) query.set('invalid_rows', String(options.invalidRows))
     return request<BatchPredictionResponse>(`/predict/batch?${query}`, jsonPost(inputs))
   },
   explain: (input: BorrowerInput) => request<ExplanationResponse>('/explain', jsonPost(input)),
@@ -209,8 +260,24 @@ export const api = {
     })
     if (filters.predictedClass !== undefined) query.set('predicted_class', String(filters.predictedClass))
     if (filters.source) query.set('source', filters.source)
+    if (filters.search?.trim()) query.set('search', filters.search.trim())
+    if (filters.createdFrom) query.set('created_from', filters.createdFrom)
+    if (filters.createdTo) query.set('created_to', filters.createdTo)
     return request<PaginatedHistoryResponse>(`/predictions?${query}`)
   },
+  batchHistory: (filters: Pick<HistoryFilters, 'page' | 'pageSize' | 'search' | 'createdFrom' | 'createdTo'> = {}) => {
+    const query = new URLSearchParams({
+      page: String(filters.page ?? 1),
+      page_size: String(filters.pageSize ?? 20),
+    })
+    if (filters.search?.trim()) query.set('search', filters.search.trim())
+    if (filters.createdFrom) query.set('created_from', filters.createdFrom)
+    if (filters.createdTo) query.set('created_to', filters.createdTo)
+    return request<PaginatedBatchRunsResponse>(`/predictions/batches?${query}`)
+  },
+  getBatch: (id: string) => request<BatchRunDetail>(`/predictions/batches/${encodeURIComponent(id)}`),
+  deleteBatch: (id: string) => request<{ deleted: boolean; batch_id: string; deleted_predictions: number }>(
+    `/predictions/batches/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   predictionStats: (range: PredictionStatsRange = '30d') =>
     request<PredictionStatsResponse>(`/predictions/stats?range=${range}`),
   getPrediction: (id: string) => request<PredictionHistoryItem>(`/predictions/${encodeURIComponent(id)}`),

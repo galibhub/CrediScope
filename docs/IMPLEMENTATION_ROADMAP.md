@@ -44,3 +44,16 @@ Execute phases in order. Do not skip backend verification to start styling the f
 - Capture a concise architecture, API, schema, setup, troubleshooting and agent-resume guide.
 - Do not deploy publicly or claim regulatory/production readiness.
 **Exit:** exact tests and build results recorded; `docs/STATUS.md`, `docs/CHANGELOG.md`, `docs/DECISIONS_LOG.md` and README updated; next human action is clear.
+
+## Phase 6 — Dynamic individual prediction explanation
+- Interpret each actual prediction response and request `/explain` for the same in-memory input, independently of history consent.
+- Show direction-separated factors and top-five individual contributions; never use global SHAP as an individual explanation.
+**Exit:** single-assessment interpretation and SHAP explanation are covered by frontend tests and remain available without MongoDB.
+
+## Phase 7 — Unified prediction history and historical explainability
+- Add backward-compatible, searchable, date/class/source-filterable prediction history APIs with pagination and lazy-loaded detail.
+- Persist one uniquely identified child record per valid CSV row, retain its original row number, and store batch-run metadata separately from dashboard-counted predictions.
+- Provide All Predictions, Individual Assessments, and Batch Assessments views; open every child via the same individual detail interface and support individual/batch deletion.
+- Add three independent default-off consent choices for history, input snapshots, and saved individual SHAP. Historical SHAP may only be displayed when that record's explanation was saved; never recalculate from historic snapshots or substitute global SHAP.
+- Test missing/legacy fields, batch grouping and unique IDs, consent combinations, SHAP retrieval, filtering, pagination, deletion, and database-unavailable behavior.
+**Exit:** backend and frontend tests, typecheck, lint, production build, and isolated integration/browser checks pass; QA report and project status record exact results; immutable model artifacts remain untouched.

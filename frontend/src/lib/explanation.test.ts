@@ -16,7 +16,8 @@ const prediction = (predictionClass: 0 | 1, score: number): PredictionResponse =
   estimated_probability: score, decision_threshold: 0.16866935789585114,
   prediction_period: 'Within 2 Years', calibration_status: 'Uncalibrated', model_version: '1.0.0',
   notice: 'Research use only.', prediction_id: null, persisted: false,
-  input_snapshot_saved: false, persistence_warning: null,
+  input_snapshot_saved: false, shap_explanation_saved: false, persistence_warning: null,
+  batch_id: null, original_row_number: null,
 })
 
 describe('individual explanation mapping and interpretation', () => {

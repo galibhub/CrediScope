@@ -9,7 +9,7 @@ import { Badge, Card, CardHeader } from '../components/ui/Surface'
 import { EmptyState, ErrorState, IntegrationPending, LoadingState } from '../components/ui/States'
 import { PageHeading } from '../components/ui/PageHeading'
 import { evaluation } from '../data/evaluation'
-import { api, ApiError, type PredictionHistoryItem, type PredictionStatsRange } from '../lib/api'
+import { api, ApiError, type PredictionHistorySummary, type PredictionStatsRange } from '../lib/api'
 import { usePredictionStats } from '../hooks/usePredictionStats'
 import { Button } from '../components/ui/Button'
 import { usePlatformData } from '../hooks/usePlatformData'
@@ -21,7 +21,7 @@ export function OverviewPage() {
   const platform = usePlatformData()
   const [range, setRange] = useState<PredictionStatsRange>('30d')
   const statsQuery = usePredictionStats(range)
-  const [recentItems, setRecentItems] = useState<PredictionHistoryItem[]>([])
+  const [recentItems, setRecentItems] = useState<PredictionHistorySummary[]>([])
   const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'unavailable' | 'error'>('loading')
   const [historyError, setHistoryError] = useState('')
 

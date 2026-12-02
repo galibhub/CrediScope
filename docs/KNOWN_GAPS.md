@@ -1,8 +1,7 @@
 # Known Gaps and Cautions
 
-- The current FastAPI code is a starter implementation, not yet audited or confirmed working on the Mac Mini.
-- The `frontend/` directory is only a placeholder; no React application exists yet.
-- Atlas connectivity is unverified until a valid MongoDB URI is supplied. Prediction history exists; model monitoring endpoints are not implemented.
+- The application has a full local FastAPI and React implementation with automated regression coverage; Docker runtime behavior is still unverified because Docker is unavailable in this workspace.
+- MongoDB Atlas connectivity, indexes, CRUD, and aggregation were live-verified on 2026-12-02. Live records remain subject to explicit consent; live model-performance monitoring against ground truth is not implemented.
 - The ZIP does not include the original Colab notebook or raw dataset.
 - The model probability is uncalibrated and should not be represented as a calibrated real-world default probability.
 - Offline test metrics do not represent live production performance.

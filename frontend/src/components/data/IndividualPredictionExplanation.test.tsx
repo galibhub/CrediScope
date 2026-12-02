@@ -12,7 +12,8 @@ const prediction: PredictionResponse = {
   prediction: 0, prediction_label: 'Serious Delinquency Not Predicted', estimated_probability: 0.055,
   decision_threshold: 0.16866935789585114, prediction_period: 'Within 2 Years',
   calibration_status: 'Uncalibrated', model_version: '1.0.0', notice: 'Academic research only.',
-  prediction_id: null, persisted: false, input_snapshot_saved: false, persistence_warning: null,
+  prediction_id: null, persisted: false, input_snapshot_saved: false, shap_explanation_saved: false,
+  persistence_warning: null, batch_id: null, original_row_number: null,
 }
 const emptyExplanation: ExplanationResponse = {
   prediction: 0, prediction_label: prediction.prediction_label, estimated_probability: prediction.estimated_probability,

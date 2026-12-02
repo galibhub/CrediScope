@@ -1,6 +1,7 @@
 """HTTP endpoints for prediction history persistence, listing, and deletion."""
 
 import logging
+from datetime import datetime
 from typing import Literal, Optional
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from app.schemas.history import (
     PredictionStatsResponse,
     BatchRunDetail,
     PaginatedBatchRunsResponse,
+    DeleteBatchPredictionResponse,
 )
 from app.services.artifacts import ModelArtifacts
 from app.services.history_service import (
@@ -164,8 +166,13 @@ async def get_prediction_history(
         default=None,
         description="Optional filter by prediction source ('single' or 'batch').",
     ),
+    search: Optional[str] = Query(default=None, min_length=1, max_length=128),
+    created_from: Optional[datetime] = Query(default=None),
+    created_to: Optional[datetime] = Query(default=None),
 ) -> PaginatedPredictionHistoryResponse:
     """List real saved prediction history ordered newest-first."""
+    if created_from is not None and created_to is not None and created_from > created_to:
+        raise HTTPException(status_code=422, detail="created_from must be earlier than or equal to created_to.")
     db_manager = _get_db_manager(request)
     try:
         return await list_predictions(
@@ -174,6 +181,9 @@ async def get_prediction_history(
             page_size=page_size,
             predicted_class=predicted_class,
             source=source,
+            search=search,
+            created_from=created_from,
+            created_to=created_to,
         )
     except DatabaseUnavailableError as exc:
         raise HTTPException(
@@ -204,10 +214,20 @@ async def get_prediction_statistics(
 
 
 @history_router.get("/batches", response_model=PaginatedBatchRunsResponse)
-async def get_batch_history(request: Request, page: int = Query(default=1, ge=1),
-                            page_size: int = Query(default=20, ge=1, le=100)) -> PaginatedBatchRunsResponse:
+async def get_batch_history(
+    request: Request,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    search: Optional[str] = Query(default=None, min_length=1, max_length=128),
+    created_from: Optional[datetime] = Query(default=None),
+    created_to: Optional[datetime] = Query(default=None),
+) -> PaginatedBatchRunsResponse:
+    if created_from is not None and created_to is not None and created_from > created_to:
+        raise HTTPException(status_code=422, detail="created_from must be earlier than or equal to created_to.")
     try:
-        return await list_batch_runs(_get_db_manager(request), page=page, page_size=page_size)
+        return await list_batch_runs(
+            _get_db_manager(request), page=page, page_size=page_size,
+            search=search, created_from=created_from, created_to=created_to)
     except DatabaseUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -223,10 +243,9 @@ async def get_batch_history_detail(batch_id: UUID, request: Request) -> BatchRun
 
 
 @history_router.delete("/batches/{batch_id}", status_code=200)
-async def delete_batch_history(batch_id: UUID, request: Request) -> dict[str, object]:
+async def delete_batch_history(batch_id: UUID, request: Request) -> DeleteBatchPredictionResponse:
     try:
-        await delete_batch_run(_get_db_manager(request), batch_id=batch_id)
-        return {"deleted": True, "batch_id": str(batch_id), "deleted_predictions": True}
+        return await delete_batch_run(_get_db_manager(request), batch_id=batch_id)
     except PredictionNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except DatabaseUnavailableError as exc:

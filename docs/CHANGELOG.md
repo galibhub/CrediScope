@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-02 — Unified Prediction History and Historical Explainability
+- Completed the three history views (All Predictions, Individual Assessments and Batch Assessments), with ID search, class/date filtering, pagination, batch expansion and individual/batch deletion.
+- Added batch parent metadata in a separate MongoDB collection and one unique prediction record per valid CSV row; each child retains a unique UUID, batch ID and original row number. Statistics continue to aggregate individual records only.
+- Added separate default-off history, input-snapshot and individual-SHAP consent controls. Saved SHAP contains attribution/explanation metadata but excludes transformed feature values; list endpoints omit snapshots and explanations.
+- History detail now shows the actual saved interpretation and consented inputs, renders saved individual SHAP factors and top five when present, and explicitly states when historical SHAP cannot be reconstructed. Global SHAP is never substituted or recalculated from saved snapshots.
+- Regression coverage: legacy/missing fields, independent consent combinations, batch IDs/grouping, CSV row associations, filters/pagination/deletion, statistics, and saved/missing SHAP.
+- Checks: backend full suite **53 passed** (one existing Starlette deprecation warning); frontend **29 passed**, TypeScript, ESLint, production build, backend compile and diff checks passed. Isolated browser check confirmed MongoDB-unavailable remains distinct from empty history and mobile layout has no horizontal overflow.
+- No model, preprocessing, feature order, threshold, SHAP reference artifact or evaluation metric was changed. The required backend suite ran its existing URI-gated MongoDB tests with temporary-record cleanup; no extra browser/manual persistence, commit or deployment was performed.
+
 ## 2026-12-02 — Phase 6 Human-readable individual prediction and SHAP explanation
 - Reworked single-assessment results around the actual `/predict` response: dynamic class/score/threshold/horizon interpretation, threshold distance in percentage points, exact threshold value, submitted-input coverage, and explicit research/non-lending limitations.
 - After each successful prediction, the frontend now automatically requests individual SHAP from `/explain`, independent of history persistence and input-snapshot consent. Failed requests can be retried without rerunning or saving the prediction.
