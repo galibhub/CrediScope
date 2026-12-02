@@ -12,6 +12,8 @@ npm run dev
 
 `VITE_API_BASE_URL` defaults to `http://localhost:8000`. Configure it in `.env.local` when the backend runs at a different address. Predictions and explanations work without MongoDB; history requires a configured MongoDB connection. History saves and borrower input snapshots each require explicit opt-in.
 
+The public pages are `/`, `/about`, `/methodology`, and `/demo`; the workspace is under `/workspace`. The interactive demo uses synthetic, editable inputs and the real `/predict` and `/explain` endpoints with history, snapshot, and SHAP persistence disabled.
+
 ## Checks
 
 ```sh

@@ -57,3 +57,10 @@ Execute phases in order. Do not skip backend verification to start styling the f
 - Add three independent default-off consent choices for history, input snapshots, and saved individual SHAP. Historical SHAP may only be displayed when that record's explanation was saved; never recalculate from historic snapshots or substitute global SHAP.
 - Test missing/legacy fields, batch grouping and unique IDs, consent combinations, SHAP retrieval, filtering, pagination, deletion, and database-unavailable behavior.
 **Exit:** backend and frontend tests, typecheck, lint, production build, and isolated integration/browser checks pass; QA report and project status record exact results; immutable model artifacts remain untouched.
+
+## Phase 8 — Public research website and non-persistent demo
+- Add public landing, About, and Methodology pages that describe the existing project, model, evaluation, architecture, explainability, and limitations without inventing records or metrics.
+- Keep workspace pages under canonical `/workspace/...` routes and preserve redirects from existing direct workspace paths.
+- Provide editable, explicitly synthetic demo profiles using existing validation and the real `/predict` and same-input `/explain` endpoints.
+- Disable history, input-snapshot, and SHAP persistence in the demo; do not call history APIs or show mock outcomes.
+**Exit:** public and workspace routes work responsively; demo predictions and individual explanations come from the running API without persistence; frontend tests, typecheck, lint, build, and browser checks pass; docs and QA report record actual results.

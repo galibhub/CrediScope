@@ -8,20 +8,21 @@ import { Button } from '../ui/Button'
 import { usePlatformData } from '../../hooks/usePlatformData'
 
 const navItems = [
-  { to: '/', label: 'Overview', icon: Gauge, end: true },
-  { to: '/assessments/new', label: 'New Assessment', icon: Activity },
-  { to: '/assessments/batch', label: 'Batch Assessment', icon: FileSpreadsheet },
-  { to: '/history', label: 'Prediction History', icon: FolderClock },
-  { to: '/insights', label: 'Model Insights', icon: BarChart3 },
+  { to: '/workspace', label: 'Overview', icon: Gauge },
+  { to: '/workspace/assessments/new', label: 'New Assessment', icon: Activity },
+  { to: '/workspace/assessments/batch', label: 'Batch Assessment', icon: FileSpreadsheet },
+  { to: '/workspace/history', label: 'Prediction History', icon: FolderClock },
+  { to: '/workspace/insights', label: 'Model Insights', icon: BarChart3 },
 ]
 
 const titles: Record<string, { title: string; description: string }> = {
-  '/': { title: 'Credit risk overview', description: 'Offline model evaluation and research activity' },
-  '/assessments/new': { title: 'New Assessment', description: 'Run one assessment with the saved model' },
-  '/assessments/batch': { title: 'Batch Assessment', description: 'Validate and assess CSV records' },
-  '/history': { title: 'Prediction History', description: 'Review records saved with user consent' },
-  '/insights': { title: 'Model Insights', description: 'Evaluation metrics and model explanations' },
-  '/system': { title: 'System Information', description: 'Live model, API and database status' },
+  '/workspace': { title: 'Credit risk overview', description: 'Offline model evaluation and research activity' },
+  '/workspace/overview': { title: 'Credit risk overview', description: 'Offline model evaluation and research activity' },
+  '/workspace/assessments/new': { title: 'New Assessment', description: 'Run one assessment with the saved model' },
+  '/workspace/assessments/batch': { title: 'Batch Assessment', description: 'Validate and assess CSV records' },
+  '/workspace/history': { title: 'Prediction History', description: 'Review records saved with user consent' },
+  '/workspace/insights': { title: 'Model Insights', description: 'Evaluation metrics and model explanations' },
+  '/workspace/system': { title: 'System Information', description: 'Live model, API and database status' },
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -41,8 +42,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <nav className="sidebar-nav">
         <div className="nav-primary">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={linkClass} onClick={onNavigate}>
+          {navItems.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/workspace'} className={linkClass} onClick={onNavigate}>
               <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>{label}</span>
             </NavLink>
@@ -50,7 +51,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <div className="nav-secondary">
           <div className="nav-divider" />
-          <NavLink to="/system" className={linkClass} onClick={onNavigate}>
+          <NavLink to="/workspace/system" className={linkClass} onClick={onNavigate}>
             <Network size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>System Information</span>
           </NavLink>

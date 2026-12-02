@@ -22,6 +22,20 @@ export const evaluation = {
   calibration: modelConfig.probability_calibration.status,
   sampleSize: modelConfig.dataset.test_records,
   prevalence: 1464 / modelConfig.dataset.test_records,
+  dataset: {
+    name: modelConfig.dataset.name,
+    originalRecords: modelConfig.dataset.original_records,
+    trainingRecords: modelConfig.dataset.training_records,
+    validationRecords: modelConfig.dataset.validation_records,
+    testRecords: modelConfig.dataset.test_records,
+  },
+  publicMetrics: [
+    { label: 'ROC-AUC', value: metricMap['ROC-AUC'], format: 'percent' },
+    { label: 'PR-AUC', value: metricMap['PR-AUC (AP)'], format: 'percent' },
+    { label: 'Precision', value: metricMap.Precision, format: 'percent' },
+    { label: 'Recall', value: metricMap.Recall, format: 'percent' },
+    { label: 'F1 score', value: metricMap['F1 Score'], format: 'percent' },
+  ] satisfies Metric[],
   metrics: [
     { label: 'PR-AUC · Average precision', value: metricMap['PR-AUC (AP)'], format: 'percent' },
     { label: 'Recall', value: metricMap.Recall, format: 'percent' },

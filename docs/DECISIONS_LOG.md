@@ -1,5 +1,11 @@
 # Decisions Log
 
+## 2026-12-03 — Public research site and non-persistent demo
+- **Use the root route for public research content:** Keep `/`, `/about`, `/methodology`, and `/demo` in a distinct public shell, and move the application workspace to `/workspace/...`. Redirect the previous direct workspace paths rather than breaking existing links.
+- **Demonstrate the actual system without creating history:** Use clearly synthetic, editable examples and existing validation; send all three persistence flags as false and request individual SHAP for the same in-memory input. Do not call history APIs or hardcode prediction outcomes.
+- **Source public performance claims from saved project artifacts:** Keep held-out model evaluation separate from live operational statistics and repeat the academic/non-lending limitation.
+- **Verification:** All 10 public/canonical workspace routes were smoke-checked at three viewport sizes; the mobile menu opened, navigated, and closed, and five legacy URLs redirected. A real synthetic `/predict` returned `persisted=false`, `/explain` returned 15 individual factors, and saved-history totals were unchanged. Typecheck, lint, all 34 frontend tests, and production build passed.
+
 ## 2026-12-02 — Self-hosted font and readable application-wide type scale
 - **Bundle Inter locally:** Use `@fontsource-variable/inter` and the `"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` stack. This avoids an external runtime font request and retains a native fallback.
 - **Centralize sizes in CSS tokens:** Use 28–32px page titles, 20px section headings, 18px card headings/explanations, 16px body/control text, 15px form labels, and 14px secondary/table/metadata text. Keep explanation line-height at 1.65 and retain regular/medium/semibold/bold weight roles instead of bolding all content.

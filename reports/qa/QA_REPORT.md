@@ -101,3 +101,27 @@ System Information: [desktop](screenshots/system-desktop.png) · [tablet](screen
 2. Run the gated live integration test and confirm the `predictions` collection/indexes plus temporary create/retrieve/delete.
 3. Re-run the backend regression with live integration enabled after connectivity succeeds.
 4. Treat deployment as a separate, explicitly scoped task; this QA did not deploy or create cloud resources.
+
+## Addendum — Public research website and interactive demo (2026-12-03)
+
+The public landing page, About, Methodology, and opt-out Demo pages were added alongside the existing workspace. The workspace uses `/workspace/...`; previous direct workspace URLs redirect to canonical paths. The demo uses synthetic, editable inputs and the real prediction and per-input explanation APIs, without creating history.
+
+### Frontend checks
+
+The first attempt to run npm scripts from the repository root failed because the scripts are defined in `frontend/package.json`; no project tests ran from that directory. The correct commands, run from `frontend/`, all passed:
+
+| Command | Result |
+|---|---|
+| `cd frontend && npm run typecheck` | Passed. |
+| `cd frontend && npm run lint` | Passed. |
+| `cd frontend && npm test -- --run` | **34 passed** across 8 test files. |
+| `cd frontend && npm run build` | Passed; Vite production assets generated, including self-hosted Inter font files. |
+| `git diff --check` | Passed after documentation changes. |
+
+### Browser and API verification
+
+- The ten public/canonical workspace routes rendered at 1440×900, 768×1024, and 390×844 (30 route/viewport combinations), with no document-level horizontal overflow.
+- At 390×844, the public menu opened, navigated to Methodology, and closed after navigation. All five legacy workspace URLs redirected to their canonical paths.
+- A real synthetic lower-risk preset returned `/predict` HTTP 200, Class 0, and a 1.13% uncalibrated score against the unchanged 16.87% threshold; the response reported `persisted=false`. The same submitted input was sent to `/explain`, which returned HTTP 200 and 15 individual factors.
+- Prediction-history statistics remained at 6,625 before and after the demo. Those two stats requests were explicit verification checks; the demo itself did not call a history endpoint. The demo code disables history, snapshot, and SHAP persistence.
+- No fake outcomes or customer records were used. No backend route/schema, database, model, preprocessing, threshold, feature order, SHAP artifact, or held-out metric was changed. No commit or deployment was performed.

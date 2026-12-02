@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-03 — Public research website and interactive demo
+- Added public landing, About, Methodology, and Demo routes with a responsive public shell; moved the workspace to canonical `/workspace/...` routes and retained redirects for previous paths.
+- Added editable synthetic demo presets that use the existing validation, actual `/predict` and same-input individual `/explain` responses, with all persistence options disabled and no history API calls.
+- Used only exported evaluation data for public metrics and documented model limitations, synthetic examples, route structure, privacy behavior, and verification.
+- Checks passed: frontend typecheck, lint, **34 tests across 8 files**, production build, and browser checks for ten routes at desktop/tablet/mobile sizes. A real synthetic demo response returned `persisted=false`; the individual SHAP endpoint returned 15 factors and saved-history totals were unchanged.
+- No backend/API contract, database, model, preprocessing, threshold, SHAP artifact, or evaluation metric was changed.
+
 ## 2026-12-02 — Website-wide typography and readability
 - Added locally bundled Inter Variable with a system fallback stack and centralized typography tokens spanning 14px metadata/secondary text through 28–32px page titles.
 - Applied readable sizes and line spacing across all six pages and shared navigation, forms, cards, tables, buttons, badges, charts, notices, system panels, and prediction/SHAP explanations; retained the existing deep-teal and emerald design.

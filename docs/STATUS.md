@@ -1,6 +1,14 @@
 # Project Status
 
-Last updated: 2026-12-02 (website-wide typography and readability improvement complete)
+Last updated: 2026-12-03 (public research website and demo complete)
+
+## Public research website and opt-out demo — complete (2026-12-03)
+- Added the public landing page, About and Methodology pages, and an interactive demo. The workspace now uses canonical `/workspace/...` routes; previous direct workspace URLs redirect to their canonical paths.
+- The demo uses clearly labeled, editable synthetic presets, existing input validation, the real `/predict` response, and an individual `/explain` request for the same in-memory input. Its prediction request explicitly disables history, input-snapshot, and SHAP persistence; no history APIs are called by the demo.
+- Verified a real synthetic lower-risk response: `/predict` returned HTTP 200 with `persisted=false`, Class 0, and a 1.13% uncalibrated score against the unchanged 16.87% threshold. `/explain` returned HTTP 200 with 15 individual factors. Saved-history statistics were 6,625 before and after the demo request.
+- Browser smoke checks covered the ten public/canonical workspace routes at 1440×900, 768×1024, and 390×844 (30 route/viewport combinations), with no document-level horizontal overflow. The mobile navigation opened, navigated to Methodology, and closed; all five legacy workspace paths redirected correctly.
+- Frontend checks: `cd frontend && npm run typecheck`, `cd frontend && npm run lint`, `cd frontend && npm test -- --run` (**34 passed across 8 files**), and `cd frontend && npm run build` passed. Final `git diff --check` is recorded in the QA addendum below.
+- No backend route/schema, API contract, MongoDB behavior, model, preprocessing, threshold, feature order, SHAP artifact, or held-out evaluation metric was changed. No commit or deployment was performed.
 
 ## Website-wide typography and readability — complete (2026-12-02)
 - Selected locally bundled Inter Variable through `@fontsource-variable/inter`, with Inter and system sans-serif fallbacks; no runtime font CDN dependency.
@@ -96,7 +104,7 @@ Last updated: 2026-12-02 (website-wide typography and readability improvement co
 - Public deployment is out of scope and was not attempted. Deployment security/configuration has not been reviewed.
 
 ## Current status and next action
-Phase 7 and the website-wide typography improvement are complete; no additional implementation phase is defined. Review the final typography captures in `../reports/qa/typography/` as part of normal handoff. Docker runtime validation remains pending Docker Desktop. No commit or deployment was performed; never commit `.env`.
+Phases 7–8 and the website-wide typography improvement are complete; no additional implementation phase is defined. Review the public pages and final typography captures in `../reports/qa/typography/` as part of normal handoff. Docker runtime validation remains pending Docker Desktop. No commit or deployment was performed; never commit `.env`.
 
 ## Atlas connection verification — 2026-12-02
 - `test -f backend/.env`: passed. `git check-ignore -q backend/.env`: passed. The file contents and setting values were not printed.

@@ -70,3 +70,9 @@ The earlier navy/teal Phase 3.5 appearance was replaced on 2026-12-02 by the use
 - Batch and history tables preserve semantic headings and scroll within their own containers when wide. All chart values must come from actual project artifacts or API responses.
 - Apply restrained hover/focus/loading/success/error/unavailable states. Honor reduced-motion preferences and never rely on color alone to communicate status.
 - Latest Chrome captures for every page at 1440×900, 768×1024 and 390×844 are in `reports/final-design/`.
+
+## Public research website
+- Use a responsive public header, keyboard-accessible mobile navigation, and footer for the landing, About, Methodology, and Demo pages; keep the six-page analytics workspace in its existing sidebar shell.
+- Preserve the deep-teal/emerald, off-white, and white-panel visual language. Public pages may use more editorial section layouts, but must remain consistent with workspace typography, contrast, focus, and responsive behavior.
+- Keep project claims tied to the saved model contract and exported evaluation artifacts. Label held-out metrics as offline, and keep the academic/non-lending limitation visible.
+- Demo presets must be identified as synthetic, remain editable, and never imply a fixed prediction. Show only real API prediction and individual SHAP responses; make its no-persistence behavior explicit.

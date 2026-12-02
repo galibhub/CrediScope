@@ -6,6 +6,7 @@
 - Database: MongoDB through the official PyMongo Async driver (`AsyncMongoClient`). Configure `MONGODB_URI` and `MONGODB_DATABASE` through environment variables or `backend/.env`.
 - Model and SHAP artifacts remain local and immutable.
 - Local development: API on `localhost:8000`; optional MongoDB service via root Docker Compose; frontend dev server uses `localhost:5173`.
+- Public routes: `/`, `/about`, `/methodology`, and `/demo`. Workspace routes are canonical under `/workspace`; prior direct workspace paths redirect.
 
 ## Backend module boundaries
 - `app/main.py`: app creation, FastAPI lifespan, artifact and MongoDB lifecycle.
@@ -66,6 +67,12 @@
 - Batch metadata belongs to `prediction_batches`; individual rows belong to `predictions`, each with its own UUID, `batch_id`, and original CSV row number. Statistics count only the individual collection.
 - List responses intentionally omit the potentially sensitive/large snapshot and SHAP fields. `GET /predictions/{id}` retrieves these only for the selected item; batch detail returns row-ordered summaries, and each child is opened through that same individual endpoint.
 - Saved historical SHAP contains feature attribution and explanation metadata without transformed feature values. If an explanation was not saved, history never recalculates it from a snapshot; it shows an unavailable explanation message instead.
+
+## Public research website and interactive demo
+- `PublicShell` provides the public navigation/footer and wraps the landing, About, Methodology, and Demo routes. The separate workspace shell remains under `/workspace`.
+- Landing evaluation figures come from the existing exported evaluation artifacts; public pages distinguish offline results from live workspace activity and retain the research/non-lending limitations.
+- `DemoPage` reuses the documented borrower fields and validation. It sends its validated in-memory input to `/predict` with `persist=false`, `save_input_snapshot=false`, and `save_shap_explanation=false`, then calls `/explain` with that same input. It does not call history endpoints or persist demo inputs, explanations, or results.
+- Demo presets are synthetic input examples only. Prediction outcomes and explanations are always returned by the real API; the UI blocks display if the API reports persisted data.
 
 ## Operations
 - Copy `backend/.env.example` to `backend/.env` and provide MongoDB settings locally. Never commit `.env` or credentials.

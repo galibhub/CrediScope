@@ -16,6 +16,11 @@ CrediScope is an academic full-stack prototype that estimates serious delinquenc
 - `docs/` — model card, product requirements, model/data contract, architecture, design system, roadmap and agent status.
 - `notebooks/` — place the original Colab `.ipynb` here separately; it was not included in this ZIP.
 
+## Public research website
+- `/` is the public landing page, with project details at `/about` and `/methodology`.
+- `/demo` runs editable synthetic examples through the actual saved model and individual SHAP endpoint. Prediction history, input snapshots, and SHAP persistence are explicitly disabled.
+- The full research workspace is available at `/workspace`; older direct workspace paths redirect there.
+
 ## Model snapshot
 - Dataset: Give Me Some Credit (150,000 records).
 - Target: `default_2_years` — serious delinquency within two years.
