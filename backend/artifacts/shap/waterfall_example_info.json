@@ -1,0 +1,9 @@
+{
+    "actual_target": 1,
+    "predicted_target": 1,
+    "estimated_probability": 0.5801382064819336,
+    "threshold": 0.16866935789585114,
+    "raw_model_output": 0.3233407735824585,
+    "shap_raw_output": 0.3233406136358008,
+    "shap_verified": true
+}

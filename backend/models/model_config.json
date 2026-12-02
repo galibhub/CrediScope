@@ -1,0 +1,72 @@
+{
+    "project_name": "CrediScope",
+    "model_name": "XGBoost",
+    "model_version": "1.0.0",
+    "target": "default_2_years",
+    "prediction_period": "Within 2 Years",
+    "threshold": 0.16866935789585114,
+    "threshold_selection": {
+        "method": "Validation F1 Maximization",
+        "validation_only": true,
+        "value": 0.16866935789585114
+    },
+    "probability_calibration": {
+        "method": "None",
+        "status": "Uncalibrated",
+        "reason": "Sigmoid calibration did not improve Brier Score or Log Loss."
+    },
+    "input_features": [
+        "credit_usage",
+        "age",
+        "late_30_59_count",
+        "debt_burden",
+        "monthly_income",
+        "active_credit_accounts",
+        "late_90_plus_count",
+        "property_loans",
+        "late_60_89_count",
+        "dependents"
+    ],
+    "model_columns": [
+        "credit_usage",
+        "age",
+        "late_30_59_count",
+        "debt_burden",
+        "monthly_income",
+        "active_credit_accounts",
+        "late_90_plus_count",
+        "property_loans",
+        "late_60_89_count",
+        "dependents",
+        "delay_code_96",
+        "delay_code_98",
+        "total_late_count",
+        "any_late_payment"
+    ],
+    "feature_engineering": {
+        "total_late_count": "Sum of late_30_59_count, late_60_89_count and late_90_plus_count",
+        "any_late_payment": "1 if any of the three delay counts is greater than zero; missing if any source count is unknown",
+        "delay_code_96": "Not used by final model",
+        "delay_code_98": "Not used by final model"
+    },
+    "dataset": {
+        "name": "Give Me Some Credit",
+        "original_records": 150000,
+        "training_records": 105000,
+        "validation_records": 22501,
+        "test_records": 22499,
+        "group_aware_splitting": true
+    },
+    "final_test_metrics": {
+        "Accuracy": 0.9012845015334014,
+        "Precision": 0.3431413178615831,
+        "Recall": 0.5655737704918032,
+        "F1 Score": 0.4271343822543204,
+        "ROC-AUC": 0.8633827338250976,
+        "PR-AUC (AP)": 0.3917615657295974,
+        "Balanced Accuracy": 0.7451115821795835,
+        "Brier Score": 0.04815761386759491,
+        "Log Loss": 0.1752365622455912,
+        "MCC": 0.3907601209758897
+    }
+}
