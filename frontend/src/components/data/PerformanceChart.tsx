@@ -31,7 +31,7 @@ export function PerformanceChart({ height = 210 }: { height?: number }) {
               tickFormatter={percent}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: '#82908b', fontSize: 11 }}
+              tick={{ fill: '#596b63', fontSize: 13 }}
             />
             <YAxis
               type="category"
@@ -39,7 +39,7 @@ export function PerformanceChart({ height = 210 }: { height?: number }) {
               width={92}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: '#405752', fontSize: 12, fontWeight: 500 }}
+              tick={{ fill: '#405752', fontSize: 13, fontWeight: 500 }}
             />
             <Tooltip
               formatter={(value) => [`${(Number(value) * 100).toFixed(2)}%`, 'Held-out test']}

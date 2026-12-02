@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Website-wide typography and readability
+- Added locally bundled Inter Variable with a system fallback stack and centralized typography tokens spanning 14px metadata/secondary text through 28–32px page titles.
+- Applied readable sizes and line spacing across all six pages and shared navigation, forms, cards, tables, buttons, badges, charts, notices, system panels, and prediction/SHAP explanations; retained the existing deep-teal and emerald design.
+- Improved chart-label readability and muted-text/control contrast. Preserved responsive navigation and layout; the history table scrolls within its container instead of widening the page.
+- Chrome checked every route at desktop (1440×900), tablet (768×1024), and mobile (390×844); 18 final captures with exact pixel dimensions are stored in `../reports/qa/typography/`. Captures use explicit DevTools device metrics to avoid headless CLI viewport/crop mismatches. A real synthetic model response and individual SHAP explanation were verified with all persistence consents off.
+- Checks passed: TypeScript, ESLint, 29 frontend tests across 7 files, production build, and `git diff --check`. No model or prediction behavior changed.
+
 ## 2026-12-02 — Unified Prediction History and Historical Explainability
 - Completed the three history views (All Predictions, Individual Assessments and Batch Assessments), with ID search, class/date filtering, pagination, batch expansion and individual/batch deletion.
 - Added batch parent metadata in a separate MongoDB collection and one unique prediction record per valid CSV row; each child retains a unique UUID, batch ID and original row number. Statistics continue to aggregate individual records only.

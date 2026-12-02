@@ -76,3 +76,14 @@ Representative screenshots: [Overview desktop](final-production/overview-desktop
 - An early browser runner had a test-harness CSV download polling error; its temporary records were identified by their synthetic test signature and deleted. A subsequent full rerun passed and independently confirmed cleanup. This did not alter application records outside that test batch.
 - Docker Desktop must be installed on the Mac Mini before validating ARM64 image builds or container startup.
 - No public deployment was attempted. A full assistive-technology/WCAG audit and production security review are still out of scope.
+
+## Website-wide typography and responsive verification — 2026-12-02
+
+- Added self-hosted Inter Variable via `@fontsource-variable/inter`; the application uses an Inter-first system fallback stack and does not request fonts from a runtime CDN.
+- Central CSS scale: page titles 28–32px; section headings 20px; card headings and prediction explanations 18px; body and controls 16px; form labels 15px; secondary, table, and metadata text 14px. Long explanations use 1.65 line-height.
+- Updated the shared application shell/navigation, page headings, forms, cards, tables, controls, badges, notices, charts, current and historical prediction explanations, and system panels. Chart labels and muted-text contrast were improved without changing the established teal/emerald design.
+- Chrome 158 checked all six routes at exact 1440×900, 768×1024, and 390×844 device metrics. The final 18 PNGs were captured with DevTools Protocol metrics overrides and individually verified at the requested pixel dimensions. This replaced an initial headless CLI capture where `--window-size=390,844` yielded a 390px output crop while the CSS viewport was 500px. The accurate 18-route matrix had no document-level horizontal overflow; the history table's wider content stays in its internal scroller. All six corrected mobile screenshots were visually inspected and show wrapped, unclipped headings, descriptions, cards and controls. Captures are in `typography/`.
+- Live result check used synthetic inputs with all three consent checkboxes off. The actual FastAPI model returned Class 0, score 3.53%, and threshold 16.87%; `/explain` returned individual factors. On mobile, the interpretation paragraph rendered at 18px with 29.7px line-height and wrapped naturally. No history was saved.
+- Frontend checks: `cd frontend && npm run typecheck` passed; `cd frontend && npm run lint` passed; `cd frontend && npm test -- --run` — **29 passed across 7 files**; `cd frontend && npm run build` passed; `git diff --check` passed.
+- A targeted visible-text contrast scan across the six routes found no sampled foreground/background pair below 4.5:1. This was not a full WCAG audit.
+- No backend, API, database, consent behavior, prediction logic, model, preprocessing, threshold, SHAP artifact, or evaluation metric changed. No commit or deployment was performed.

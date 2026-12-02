@@ -3,7 +3,7 @@ import type { PredictionStatsResponse } from '../../lib/api'
 
 const GREEN = '#20a77a'
 const NAVY = '#183b38'
-const MUTED = '#84918c'
+const MUTED = '#596b63'
 const number = new Intl.NumberFormat()
 
 function ChartEmpty({ text }: { text: string }) {
@@ -19,8 +19,8 @@ export function OutcomeChart({ stats }: { stats: PredictionStatsResponse }) {
     {stats.total_predictions === 0 ? <ChartEmpty text="No saved predictions in this period." /> : <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -14 }}>
         <CartesianGrid stroke="#e8eeeb" strokeDasharray="3 4" vertical={false} />
-        <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
-        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
+        <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} />
+        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} />
         <Tooltip formatter={(value) => [number.format(Number(value)), 'Saved predictions']} />
         <Bar dataKey="count" radius={[5, 5, 0, 0]}>{data.map((entry) => <Cell key={entry.name} fill={entry.fill} />)}</Bar>
       </BarChart>
@@ -34,8 +34,8 @@ export function DailyTrendChart({ stats }: { stats: PredictionStatsResponse }) {
     {data.length === 0 ? <ChartEmpty text="Daily activity will appear when a prediction is saved." /> : <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: 10, right: 14, bottom: 0, left: -14 }}>
         <CartesianGrid stroke="#e8eeeb" strokeDasharray="3 4" vertical={false} />
-        <XAxis dataKey="date" tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={16} />
-        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
+        <XAxis dataKey="date" tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} minTickGap={16} />
+        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} />
         <Tooltip formatter={(value) => [number.format(Number(value)), 'Saved predictions']} />
         <Line type="monotone" dataKey="total_predictions" name="Saved predictions" stroke={GREEN} strokeWidth={2.5} dot={{ r: 3, fill: GREEN }} activeDot={{ r: 5 }} />
       </LineChart>
@@ -66,8 +66,8 @@ export function ProbabilityChart({ stats }: { stats: PredictionStatsResponse }) 
     {stats.total_predictions === 0 ? <ChartEmpty text="Probability distribution requires saved predictions." /> : <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -14 }}>
         <CartesianGrid stroke="#e8eeeb" strokeDasharray="3 4" vertical={false} />
-        <XAxis dataKey="range" tick={{ fill: MUTED, fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
-        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 10 }} axisLine={false} tickLine={false} />
+        <XAxis dataKey="range" tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} interval={1} />
+        <YAxis allowDecimals={false} tick={{ fill: MUTED, fontSize: 13 }} axisLine={false} tickLine={false} />
         <Tooltip formatter={(value) => [number.format(Number(value)), 'Saved predictions']} />
         <Bar dataKey="count" name="Saved predictions" fill={GREEN} radius={[4, 4, 0, 0]} />
       </BarChart>

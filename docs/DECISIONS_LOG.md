@@ -1,5 +1,11 @@
 # Decisions Log
 
+## 2026-12-02 — Self-hosted font and readable application-wide type scale
+- **Bundle Inter locally:** Use `@fontsource-variable/inter` and the `"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` stack. This avoids an external runtime font request and retains a native fallback.
+- **Centralize sizes in CSS tokens:** Use 28–32px page titles, 20px section headings, 18px card headings/explanations, 16px body/control text, 15px form labels, and 14px secondary/table/metadata text. Keep explanation line-height at 1.65 and retain regular/medium/semibold/bold weight roles instead of bolding all content.
+- **Apply typography within the existing visual system:** Adjust shared CSS and chart labels while preserving the deep-teal sidebar, emerald accents, off-white canvas, white panels, and responsive layouts. Keep the wide history table internally scrollable rather than shrinking its text or widening the document.
+- **Verification:** Chrome covered all six pages at three target sizes and captured a final screenshot set in `../reports/qa/typography/`. Use DevTools Protocol device-metric overrides for screenshots: a headless CLI `--window-size` can set the output crop without setting the CSS viewport to that size. The final 18 captures were pixel-checked against the requested dimensions. A synthetic, non-persisted prediction and its returned individual SHAP explanation were checked with consent controls off. Typecheck, lint, frontend tests, production build, and diff checks passed.
+
 ## 2026-12-02 — Unified history, batch identity, and historical SHAP consent
 - **Keep history, input snapshots, and SHAP retention as three independent opt-ins:** Turning off history clears/disables dependent stored-data choices. Predictions and the immediate single-assessment `/explain` request continue without history persistence.
 - **Store batch metadata separately from prediction records:** Each persisted batch has a unique parent `batch_id`; every valid CSV row is a separately UUID-addressable child with its original row number. Dashboard aggregation reads only the `predictions` collection and therefore counts each actual prediction once.

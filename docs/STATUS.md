@@ -1,6 +1,15 @@
 # Project Status
 
-Last updated: 2026-12-02 (Phase 7 unified prediction history and historical explainability complete)
+Last updated: 2026-12-02 (website-wide typography and readability improvement complete)
+
+## Website-wide typography and readability — complete (2026-12-02)
+- Selected locally bundled Inter Variable through `@fontsource-variable/inter`, with Inter and system sans-serif fallbacks; no runtime font CDN dependency.
+- Added centralized CSS typography tokens: page titles 28–32px, section headings 20px, card headings and explanation paragraphs 18px, body and controls 16px, labels 15px, and secondary/table/metadata text 14px. Prediction explanations use 18px text with 1.65 line-height.
+- Applied the scale across the shared sidebar/navigation, page headings, dashboard metrics and cards, forms and hints, buttons/badges, history tables, charts, alerts/notices, individual and historical prediction explanations, and System Information. Increased chart-axis readability and refined muted-text/control contrast without changing the existing teal/emerald palette.
+- Chrome responsive verification covered all six routes at exact 1440×900, 768×1024, and 390×844 device metrics (18 page/viewport combinations). The final PNGs were captured through DevTools Protocol with explicit device metrics, and every image has the exact target dimensions. This replaces an initial headless CLI capture that produced a 390px image from a 500px CSS viewport. The accurate matrix has no document-level horizontal overflow; the wide history table remains internally scrollable. All six corrected mobile captures were visually inspected in `../reports/qa/typography/`.
+- A real, synthetic, unsaved assessment returned Class 0, score 3.53%, and the unchanged threshold 16.87%, followed by the individual `/explain` response. All three save-consent controls were off. The interpretation paragraph measured 18px/29.7px and wrapped comfortably on mobile.
+- Frontend checks: `cd frontend && npm run typecheck`, `cd frontend && npm run lint`, `cd frontend && npm test -- --run` (**29 passed across 7 files**), and `cd frontend && npm run build` all passed. `git diff --check` passed.
+- No prediction logic, API contract, consent behavior, backend, database, model, preprocessing, threshold, feature order, SHAP artifact, or evaluation metric was changed. No commit or deployment was performed.
 
 ## Phase 7 — Unified prediction history and historical explainability — complete (2026-12-02)
 - Added additive, backward-compatible history filters for ID search and creation-date range; list responses remain summary-only, while per-prediction snapshots and SHAP load only from the detail endpoint. Batch summaries and details have separate paginated/searchable endpoints.
@@ -86,8 +95,8 @@ Last updated: 2026-12-02 (Phase 7 unified prediction history and historical expl
 - Dockerfiles and Apple Silicon Compose configuration are prepared and statically validated; Docker is not installed in this workspace, so image builds, container startup and runtime behavior are unverified.
 - Public deployment is out of scope and was not attempted. Deployment security/configuration has not been reviewed.
 
-## Current phase and next action
-Phase 6 implementation and frontend acceptance checks are complete. No subsequent feature phase is defined. During this browser run `/health` returned HTTP 503 twice, while the aggregate statistics read and model-only prediction/SHAP requests succeeded. Treat the health response discrepancy as an operational issue to investigate before relying on the health badge. Docker runtime validation from Phase 5 remains pending Docker Desktop. No commit or deployment was performed; never commit `.env`.
+## Current status and next action
+Phase 7 and the website-wide typography improvement are complete; no additional implementation phase is defined. Review the final typography captures in `../reports/qa/typography/` as part of normal handoff. Docker runtime validation remains pending Docker Desktop. No commit or deployment was performed; never commit `.env`.
 
 ## Atlas connection verification — 2026-12-02
 - `test -f backend/.env`: passed. `git check-ignore -q backend/.env`: passed. The file contents and setting values were not printed.

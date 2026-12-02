@@ -8,8 +8,8 @@ export function ImportanceChart({ height = 320 }: { height?: number }) {
         <ResponsiveContainer width="100%" height={height}>
           <BarChart data={globalImportance} layout="vertical" margin={{ top: 4, right: 20, bottom: 4, left: 8 }}>
             <CartesianGrid horizontal={false} stroke="#e8eeeb" />
-            <XAxis type="number" tickLine={false} axisLine={false} tick={{ fill: '#82908b', fontSize: 11 }} />
-            <YAxis type="category" dataKey="feature" width={154} interval={0} tickLine={false} axisLine={false} tick={{ fill: '#405752', fontSize: 10 }} />
+            <XAxis type="number" tickLine={false} axisLine={false} tick={{ fill: '#596b63', fontSize: 13 }} />
+            <YAxis type="category" dataKey="feature" width={154} interval={0} tickLine={false} axisLine={false} tick={{ fill: '#405752', fontSize: 13 }} />
             <Tooltip formatter={(value) => [Number(value).toFixed(3), 'Mean |SHAP|']} cursor={{ fill: '#f3f8f5' }} />
             <Bar dataKey="value" fill="#20a477" radius={[0, 4, 4, 0]} barSize={13} />
           </BarChart>
