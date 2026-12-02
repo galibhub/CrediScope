@@ -1,0 +1,90 @@
+# Decisions Log
+
+## 2026-12-02 — Dynamic individual prediction explanation
+- **Treat `/predict` and `/explain` as separate actual model responses:** On successful single prediction, call `/explain` with the same validated in-memory input immediately. This does not require or trigger history persistence; history and snapshot consent remain independent.
+- **Map returned transformed names centrally, but source display values only from submitted input:** Strip documented `other__`/`payment__` prefixes, map feature labels centrally, derive total/any-delay values only when all three delay counts are supplied, and display missingness indicators against the original nullable input. Never display `preprocessed_value` as a borrower value.
+- **Reserve numeric SHAP contributions for technical details:** Human sections explain returned direction; the centered chart ranks the five largest absolute contributions with relative bar lengths and directional labels. Exact signed log-odds values are placed in a keyboard-accessible disclosure so they are not mistaken for probability-point changes.
+- **Do not reconstruct historic individual explanations:** The persisted record contract stores no SHAP response. History detail states individual SHAP is unavailable even if an opted-in snapshot exists; global validation SHAP is never substituted.
+- **Evidence:** two synthetic profiles passed through the running saved model and `/explain` (class 0 at 0.011443 and class 1 at 0.792018); browser verification confirmed both layouts and that saved-history counts remained unchanged. Two `/health` checks returned expected HTTP 503 database-degraded responses; model-only prediction and explanation succeeded. No Atlas retry loop or database write was performed.
+
+## 2026-12-02 — Dynamic prediction statistics
+- **Aggregate in MongoDB, not from the history page:** `$facet` computes summary, daily trend, request source and probability buckets at the database, so pagination does not change dashboard totals and input snapshot fields are never read into the service.
+- **Treat saved history as a separate data stream:** KPI totals count records in `predictions`; non-persisted model requests do not affect analytics. Frontend history-change events fire only for persisted single/batch outcomes and confirmed deletions, alongside 30-second polling while Overview is mounted.
+- **Use UTC rolling windows and UTC daily group keys:** 7-day and 30-day requests use UTC cutoffs; all-time omits the timestamp match. Empty aggregation results normalize to zero counts, while database errors remain `503` and never become false zeros.
+- **Keep inference/evaluation distinct:** charts show saved prediction activity, while held-out model metrics remain labeled offline; no model, threshold, feature contract or SHAP artifact was altered.
+- **Verification evidence:** mock aggregation suite, full backend suite with Atlas configured, frontend suite/build, and Chrome responsive checks were run. The live check used three temporary synthetic records and removed them in `finally`; the browser save/delete check also returned to its original total.
+
+## 2026-12-01 — Project handoff
+- Treat the exported XGBoost pipeline, preprocessing, threshold `0.16866935789585114`, reports and SHAP reference artifacts as immutable.
+- Build backend first, PostgreSQL second, frontend third, then end-to-end QA.
+- Use actual evaluation reports only; do not fabricate sample customer activity or monitoring.
+- Label model outputs as uncalibrated estimates within two years.
+- Store borrower feature snapshots only after explicit opt-in; never collect identity fields.
+- Use a restrained financial analytics design rather than generic AI-themed visuals.
+
+Add future decisions with date, context, decision, and trade-off. Do not silently contradict earlier decisions; record superseding decisions explicitly.
+
+## 2026-12-02 — Phase 3.5 Visual Refinement
+- **Keep the refinement in the existing shared stylesheet and components:** Applying design tokens and page-class overrides improves all six pages without risking API, validation, data, or model behavior. Trade-off: some legacy page-specific rules remain earlier in the stylesheet; the final refinement layer deliberately supersedes only presentation rules.
+- **Retain browser-native fonts and dependencies:** Prefer Inter/Geist when installed, then the system sans stack, rather than adding a font download or UI package. This keeps local startup and offline review simple.
+- **Capture actual application states only:** Desktop/mobile screenshots come from the running app and synthetic API requests. Batch output and prediction values are real local backend responses; history remains visibly unavailable with MongoDB unset.
+
+## 2026-12-02 — Final Local Run
+- **Run with `MONGODB_URI` explicitly empty:** Atlas had a previously verified TLS handshake failure, and repeated attempts were disallowed. Explicitly unsetting the URI ensures local inference tests exercise database-disconnected behavior without contacting Atlas.
+- **Keep both loopback development servers running after verification:** The requested Mac Mini handoff is to an immediately usable local app. FastAPI serves on port 8000 and Vite on port 5173 with the frontend API base set explicitly to the FastAPI origin.
+- **Retain only screenshots as final-run visual evidence:** The synthetic CSV download was verified in Chrome, and temporary downloaded files were removed; final screenshots and test details are retained in `reports/final-run/` and `reports/qa/FINAL_RUN_REPORT.md`.
+
+## 2026-12-02 — Green Financial Dashboard Visual Framework
+- **Supersede the prior navy/teal reference with the supplied deep-teal and emerald design:** A fixed 232px desktop navigation rail, green active item, off-white canvas and compact white panels now define the shared framework. At narrower breakpoints navigation becomes a drawer and panels stack. Trade-off: the desktop sidebar is intentionally compact to preserve room for actual analytics.
+- **Use the dashboard composition with verified static project data:** The overview's KPI row, performance bars and confusion matrix use only exported held-out metrics; lower history and service panels use actual API state or honest unavailable copy. No generated operational activity or timeline chart is shown.
+- **Keep visual refactoring in shared React components and CSS:** Page composition, chart labels/colors, heading hierarchy and reusable shell/card styling changed while API contracts, validation, model behavior and consent controls stayed intact. This limits visual changes from affecting data workflows.
+- **Keep visual evidence local:** Chrome 158 CDP captures for all six pages at three viewport sizes and functional result states are in `reports/final-design/`; no new browser dependency was added.
+
+## 2026-12-02 — Final Production-Preparedness QA and Containers
+- **Target native ARM64 for the Mac Mini Compose profile:** Backend and frontend images build from official Python 3.13, Node 22 and nginx base images; Compose defaults to `linux/arm64` with a platform override for other hosts. The optional local MongoDB service uses a Compose profile, while the normal backend consumes ignored `backend/.env`. Trade-off: image build/runtime could not be verified because Docker is not installed in this workspace.
+- **Bind container ports to loopback and exclude secrets from build contexts:** Compose only publishes host-local ports; `.dockerignore` excludes backend/frontend env files, and the backend receives settings through Compose env_file at runtime. UI API origin and CORS origins align with the Compose frontend port.
+- **Probe model startup separately from database readiness in Docker healthcheck:** `/model-info` verifies API/model artifacts while Atlas status remains separately reported by `/health`; a database outage does not incorrectly prevent model-only inference.
+- **Constrain tablet horizontal scrolling at the document boundary:** The live history table intentionally scrolls within its own table container, while root overflow is clipped to prevent the wide table's scrollable overflow from moving the whole page. Browser checked all routes at desktop/tablet/mobile after the fix.
+- **Use real synthetic API records for end-to-end history pagination:** Temporary test predictions were generated by the actual saved model, removed after browser verification, and not retained as seeded application data.
+
+## 2026-12-01 — Phase 0 & Phase 1 Backend Decisions
+- **Python 3.13.14 virtual environment (`backend/.venv`):** System default `python3` was 3.14.0 while Colab artifacts were exported on Python 3.13.18. Used `uv venv --python 3.13` so all pinned versions in `backend/requirements.txt` (`scikit-learn==1.6.1`, `xgboost==3.4.1`, `shap==0.54.1`, `numpy==2.4.6`, `pandas==2.2.3`) install with prebuilt Apple Silicon wheels and exact serialization compatibility, avoiding dependency changes.
+- **Full-precision threshold and probabilities in API responses:** Starter `main.py` rounded `decision_threshold` to 6 decimals in `/predict` while returning the full float in `/explain` and `/model-info`. Returned exact unrounded `float` values for `decision_threshold` (`0.16866935789585114`), `estimated_probability`, and SHAP log-odds contributions so API classification matches direct pipeline comparison without rounding drift; presentation rounding belongs in the frontend.
+- **Pydantic v2 schema-level validation for `96`/`98` and booleans:** Moved `96`/`98` delay-code rejection from `prepare_input` into `BorrowerInput` field validators and added boolean rejection (`mode="before"`), `allow_inf_nan=False`, and `ConfigDict(extra="forbid")`. Trade-off: batch requests fail fast at request validation (HTTP 422) with exact row/field `loc` pointers rather than partially executing mixed batches.
+- **SHAP response includes `top_factors` (10) and `all_factors` (15):** Kept `top_factors` (top 10 by `|shap_value|`) for starter compatibility and added `all_factors` (all 15 preprocessed features) plus `shap_sum_plus_base` so callers and tests can verify full log-odds additivity against `raw_model_output`.
+- **Registry initialization in lifespan with lazy fallback:** `ArtifactRegistry.initialize()` runs during FastAPI `lifespan` so `uvicorn` fails fast if artifacts are corrupted or mismatched, while `registry.get()` lazily initializes if `TestClient(app)` is used without a context manager.
+- **Non-PII structured JSON logging:** HTTP request and prediction logs record method, path, status, duration, batch size, and predicted class counts only, never borrower feature values.
+
+## 2026-12-02 — Phase 2 PostgreSQL & Persistence Decisions
+- **SQLAlchemy 2.x + `psycopg` v3 (`psycopg[binary]==3.3.9`) + `python-dotenv`:** Matches `postgresql+psycopg://...` already documented in `backend/.env.example`, installs cleanly on Python 3.13 Apple Silicon, and reads `DATABASE_URL` from `.env` or environment without hardcoding credentials.
+- **Database-level opt-in enforcement (`none_as_null=True` + `CHECK` constraint):** Used `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")` on `PredictionRecord.input_snapshot` paired with a PostgreSQL `CHECK` constraint so Python `None` binds as SQL `NULL` (not JSON `'null'`) and opt-out records can never store borrower inputs.
+- **Separate `/predictions` CRUD routes + optional non-blocking `?persist=true` on `/predict`:** Preserves exact Phase 1 behavior for `/predict` and `/predict/batch` (`persist=False` default), computes predictions server-side using the real pipeline when saving via `POST /predictions` or `POST /predictions/batch`, and ensures PostgreSQL outages return `503` on history endpoints without failing prediction or SHAP inference.
+- **Isolated ephemeral PostgreSQL 18 cluster in pytest (`TEST_DATABASE_URL` or `initdb`/`pg_ctl`):** Avoids SQLite dialect divergence on `JSONB`/`UUID`/`CHECK` constraints and tests real Alembic `upgrade`/`downgrade` cycles without touching the host's port `5432` PostgreSQL cluster or requiring hardcoded passwords. Uses a short `/tmp` socket directory to stay within macOS's 104-byte `sun_path` limit.
+
+## 2026-12-02 — MongoDB Migration Supersedes PostgreSQL Persistence
+- **PyMongo `AsyncMongoClient` with FastAPI lifespan:** Replaced the Phase 2 PostgreSQL persistence choice per the migration goal. `MONGODB_URI` and `MONGODB_DATABASE` are environment settings; a missing or unreachable database does not prevent inference startup.
+- **MongoDB `predictions` collection and compound indexes:** Store the existing response metadata under UUID string `_id`s and UTC timestamps; create indexes for newest-first history, predicted-class filtering, and source filtering at startup.
+- **Snapshot consent remains opt-in:** `input_snapshot` is null unless the request explicitly sets `save_input_snapshot=true`; only validated borrower features are persisted and identity fields remain forbidden.
+- **Mock-based API verification plus gated live test:** Deterministic tests exercise history routes without external services. The live round trip runs only when `MONGODB_URI` is explicitly supplied; no live Atlas status is claimed before that check.
+- **Trade-off:** MongoDB indexes are initialized idempotently at startup instead of using schema migrations. Multi-document batch insertion uses ordered `insert_many`; MongoDB does not guarantee cross-document transactional atomicity on a standalone local server.
+
+## 2026-12-02 — Phase 3 Frontend Foundation Decisions
+- **Tailwind tokens with a small semantic CSS layer:** Tailwind CSS 4 provides the utility/build foundation; design-specific semantic classes preserve the supplied navy, neutral and teal system and keep responsive components readable.
+- **Use repository artifacts as the static evaluation source:** Overview and Model Insights import model configuration and the actual held-out metrics, confusion matrix and global SHAP CSV. Live history and monitoring remain empty until real API data exists.
+- **Prepare, but do not invoke, the typed API client:** `VITE_API_BASE_URL` and endpoint/request/response types are in place; page components make no API requests until Phase 4.
+- **Lazy-load page routes:** Recharts and the Insights page are split from the initial route bundle; the final production build has no chunk-size warning.
+- **No browser automation dependency:** No browser executable/tool was available in the workspace. Verification used dev-server route/module checks, React SSR route rendering, and responsive breakpoint/reduced-motion source checks.
+
+## 2026-12-02 — Phase 4 API Integration Decisions
+- **Mirror the checked-in FastAPI contract:** The centralized client uses the backend's existing request/response shapes and paths; no backend endpoint or schema changes were needed. API error status is retained so database `503` can be distinguished from an empty history.
+- **Model-only workflows stay available without MongoDB:** The existing app already initializes artifacts independently and degrades database startup safely. Prediction and explanation use the current model when no URI is configured; history shows an unavailable state, and persistence responses are checked before reporting a save.
+- **Two distinct consent choices:** History persistence defaults off, and snapshot storage defaults off separately. Snapshots are only requested when history is explicitly enabled and the snapshot checkbox is selected.
+- **Actual batch responses only:** CSV parsing enforces supported headers, ten-feature validation, 500-row and 2 MB limits; valid rows alone are submitted. Invalid rows stay visible and downloadable results include original source row numbers.
+- **No live Atlas/browser claim:** Frontend API calls are covered by mock-based tests; actual backend routes were smoke-tested with `mongodb_uri=None`. Atlas integration remains pending the user's URI and network access configuration, and browser automation was unavailable.
+
+## 2026-12-02 — Phase 5 Local QA Decisions
+- **Exercise actual local endpoints with MongoDB disabled:** Started the real FastAPI and Vite processes with an empty `MONGODB_URI` and explicit loopback `VITE_API_BASE_URL`; this verifies useful prediction/SHAP operation and honest history failure without repeating the blocked Atlas connection.
+- **Use installed Chrome through DevTools Protocol:** Chrome was available but Playwright/Selenium packages were not. Used headless Chrome 158 CDP automation for route navigation, synthetic prediction/SHAP, CSV upload/download, responsive viewports, screenshots, network, and console checks without adding a browser dependency.
+- **Keep evidence local and synthetic:** Stored responsive screenshots and the actual synthetic batch CSV under `reports/qa/`; no real borrower information or persistence was used.
+- **Fix verified stale UI and asset defects:** Changed the global API badge and System Information MongoDB status to reflect live `/health`, and added the missing SVG favicon after the browser showed a 404. Final browser pass had no failed assets or unexpected errors.
+- **Do not claim Atlas CRUD:** The previous direct connection ended with a TLS handshake alert before MongoDB answered ping. During this QA, the backend regression deliberately skipped the live test; live history CRUD remains blocked.

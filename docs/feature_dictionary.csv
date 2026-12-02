@@ -1,0 +1,14 @@
+Feature,Description
+credit_usage,Unsecured credit utilization ratio
+age,Borrower's age
+late_30_59_count,Number of 30-59 day payment delays
+debt_burden,Debt and financial obligation ratio
+monthly_income,Borrower's monthly income
+active_credit_accounts,Number of open credit lines and loans
+late_90_plus_count,Number of 90+ day payment delays
+property_loans,Number of real estate loans or lines
+late_60_89_count,Number of 60-89 day payment delays
+dependents,Number of dependents
+total_late_count,Sum of three known payment-delay counts
+any_late_payment,Whether any of the three delay counts is positive; missing if any source count is unknown
+default_2_years,Serious delinquency within two years (target)

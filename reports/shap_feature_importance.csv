@@ -1,0 +1,16 @@
+Feature,Mean_Absolute_SHAP
+other__credit_usage,0.5805869812681943
+payment__total_late_count,0.37227210555347356
+other__age,0.2489336504602659
+other__active_credit_accounts,0.21414887895418042
+other__debt_burden,0.1374805321181036
+other__monthly_income,0.11336445444820906
+other__property_loans,0.07067521059414987
+payment__any_late_payment,0.051195601640895164
+payment__late_30_59_count,0.029917063459920748
+payment__late_90_plus_count,0.0223214795452432
+other__dependents,0.022309594817416296
+payment__late_60_89_count,0.014751560530124221
+other__missingindicator_monthly_income,0.013091705762718632
+other__missingindicator_dependents,0.0001679001134471033
+other__missingindicator_age,0.0

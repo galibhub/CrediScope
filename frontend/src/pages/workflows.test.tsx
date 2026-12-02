@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import type { ExplanationResponse, PredictionHistoryItem, PredictionResponse } from '../lib/api'
+import { ApiError, api } from '../lib/api'
+import { AssessmentPage } from './AssessmentPage'
+import { BatchAssessmentPage } from './BatchAssessmentPage'
+import { HistoryPage } from './HistoryPage'
+
+vi.mock('../lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/api')>()
+  return {
+    ...actual,
+    api: {
+      predict: vi.fn(),
+      predictBatch: vi.fn(),
+      explain: vi.fn(),
+      history: vi.fn(),
+      getPrediction: vi.fn(),
+      deletePrediction: vi.fn(),
+    },
+  }
+})
+
+const prediction: PredictionResponse = {
+  prediction: 1,
+  prediction_label: 'Serious Delinquency Predicted',
+  estimated_probability: 0.231234,
+  decision_threshold: 0.16866935789585114,
+  prediction_period: 'Within 2 Years',
+  calibration_status: 'Uncalibrated',
+  model_version: '1.0.0',
+  notice: 'Academic research prototype. Uncalibrated estimates within two years.',
+  prediction_id: '123e4567-e89b-12d3-a456-426614174000',
+  persisted: true,
+  input_snapshot_saved: false,
+  persistence_warning: null,
+}
+
+const historyItem: PredictionHistoryItem = {
+  id: '123e4567-e89b-12d3-a456-426614174000',
+  created_at: '2026-12-02T10:00:00Z',
+  predicted_class: 1,
+  prediction_label: 'Serious Delinquency Predicted',
+  estimated_probability: 0.231234,
+  decision_threshold: 0.16866935789585114,
+  model_name: 'XGBoost',
+  model_version: '1.0.0',
+  calibration_status: 'Uncalibrated',
+  prediction_period: 'Within 2 Years',
+  source: 'single',
+  save_input_snapshot: false,
+  input_snapshot: null,
+}
+
+const emptyHistory = { items: [], total: 0, page: 1, page_size: 20, total_pages: 0, privacy_notice: 'Metadata only by default.' }
+
+beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.restoreAllMocks())
+
+describe('assessment workflow', () => {
+  it('validates before submitting, then generates an actual individual SHAP explanation', async () => {
+    const user = userEvent.setup()
+    const predictMock = vi.mocked(api.predict)
+    const explainMock = vi.mocked(api.explain)
+    predictMock.mockResolvedValue(prediction)
+    const explanation: ExplanationResponse = {
+      prediction: 1,
+      prediction_label: prediction.prediction_label,
+      estimated_probability: prediction.estimated_probability,
+      decision_threshold: prediction.decision_threshold,
+      prediction_period: prediction.prediction_period,
+      calibration_status: 'Uncalibrated',
+      base_value: -2.1,
+      raw_model_output: -1.2,
+      shap_sum_plus_base: -1.2,
+      explanation_scale: 'Raw model output (log-odds)',
+      top_factors: [],
+      all_factors: [
+        { feature: 'other__credit_usage', feature_label: 'Credit utilization', shap_value: 0.8, direction: 'increases_default_score', preprocessed_value: 1.2 },
+        { feature: 'payment__late_30_59_count', feature_label: 'Delay count', shap_value: -0.3, direction: 'decreases_default_score', preprocessed_value: 0.8 },
+        { feature: 'payment__total_late_count', feature_label: 'Total delay count', shap_value: 0.15, direction: 'increases_default_score', preprocessed_value: 3.8 },
+      ],
+      correlation_note: 'Late payment variables overlap.',
+      notice: 'Academic estimate.',
+    }
+    explainMock.mockResolvedValue(explanation)
+    render(<MemoryRouter><AssessmentPage /></MemoryRouter>)
+
+    await user.click(screen.getByRole('button', { name: /Run assessment/i }))
+    expect(await screen.findByText('Review the highlighted fields')).toBeInTheDocument()
+    expect(predictMock).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText(/Credit utilization/), '0.42')
+    await user.type(screen.getByLabelText(/Debt burden/), '0.28')
+    await user.type(screen.getByLabelText(/Active credit accounts/), '5')
+    await user.type(screen.getByLabelText(/Property loans or lines/), '1')
+    await user.type(screen.getByLabelText(/30–59 day delays/), '2')
+    const saveHistory = screen.getByRole('checkbox', { name: /Save this prediction to history/ })
+    await user.click(saveHistory)
+    expect(screen.getByRole('checkbox', { name: /Also save the ten input values/ })).not.toBeChecked()
+
+    await user.click(screen.getByRole('button', { name: /Run assessment/i }))
+    await screen.findByText('Assessment summary')
+    expect(predictMock).toHaveBeenCalledWith({
+      credit_usage: 0.42, age: null, late_30_59_count: 2, debt_burden: 0.28,
+      monthly_income: null, active_credit_accounts: 5, late_90_plus_count: null,
+      property_loans: 1, late_60_89_count: null, dependents: null,
+    }, { persist: true, saveInputSnapshot: false })
+    expect(screen.getAllByText('23.12%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('16.87%').length).toBeGreaterThan(0)
+    expect(screen.getByText(/No borrower input snapshot was saved/)).toBeInTheDocument()
+    expect(screen.getByText(/above the decision threshold/i)).toBeInTheDocument()
+    expect(screen.getByText(/0.800000/)).toBeInTheDocument()
+    expect((await screen.findAllByText('Credit Utilization', { selector: 'strong' })).length).toBeGreaterThan(0)
+    expect(explainMock).toHaveBeenCalledWith(expect.objectContaining({ credit_usage: 0.42 }))
+    expect(screen.getByText(/not probability changes or causes/i)).toBeInTheDocument()
+    expect(screen.getByText('Factors increasing the score')).toBeInTheDocument()
+    expect(screen.getByText('Factors decreasing the score')).toBeInTheDocument()
+    expect(screen.getByText('Late payment variables overlap.')).toBeInTheDocument()
+    expect(screen.getByText('Individual vs global explanation')).toBeInTheDocument()
+    expect(screen.getAllByText(/Not derived · one or more delay inputs were not provided/).length).toBeGreaterThan(0)
+  })
+})
+
+describe('batch workflow', () => {
+  it('validates CSV rows and submits only valid rows to the batch endpoint', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.predictBatch).mockResolvedValue({ total_customers: 1, results: [{ ...prediction, persisted: false, prediction_id: null }] })
+    render(<BatchAssessmentPage />)
+    const file = new File([
+      'credit_usage,debt_burden,active_credit_accounts,property_loans\n0.4,0.2,5,1\n-1,0.3,4,0',
+    ], 'assessment.csv', { type: 'text/csv' })
+    await user.upload(screen.getByLabelText('Choose CSV file'), file)
+
+    expect(await screen.findByText('assessment.csv')).toBeInTheDocument()
+    expect(screen.getByText('1 invalid')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Run 1 valid assessment/i }))
+    expect(await screen.findByText(/1 prediction completed/)).toBeInTheDocument()
+    expect(api.predictBatch).toHaveBeenCalledWith([{
+      credit_usage: 0.4, age: null, late_30_59_count: null, debt_burden: 0.2,
+      monthly_income: null, active_credit_accounts: 5, late_90_plus_count: null,
+      property_loans: 1, late_60_89_count: null, dependents: null,
+    }], { persist: false, saveInputSnapshot: false })
+    expect(screen.getByText('Serious Delinquency Predicted')).toBeInTheDocument()
+    expect(screen.getByText(/Invalid · credit_usage/)).toBeInTheDocument()
+  })
+
+  it('rejects CSV headers outside the backend input contract', async () => {
+    const user = userEvent.setup()
+    render(<BatchAssessmentPage />)
+    await user.upload(screen.getByLabelText('Choose CSV file'), new File([
+      'credit_usage,debt_burden,active_credit_accounts,property_loans,email\n0.4,0.2,5,1,x@example.test',
+    ], 'unknown-column.csv', { type: 'text/csv' }))
+    expect(await screen.findByText(/Unknown column: email/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Run 1 valid assessment/i })).toBeDisabled()
+    expect(api.predictBatch).not.toHaveBeenCalled()
+  })
+})
+
+describe('prediction history states', () => {
+  it('shows empty state, retrieves a record, and confirms deletion', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.history).mockResolvedValueOnce({ ...emptyHistory, items: [historyItem], total: 1, total_pages: 1 })
+      .mockResolvedValue({ ...emptyHistory })
+    vi.mocked(api.getPrediction).mockResolvedValue(historyItem)
+    vi.mocked(api.deletePrediction).mockResolvedValue({ deleted: true, id: historyItem.id })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<HistoryPage />)
+
+    await screen.findByText('23.12%', { selector: 'td' })
+    await user.click(screen.getByRole('button', { name: `View record ${historyItem.id}` }))
+    expect(await screen.findByText('Prediction record details')).toBeInTheDocument()
+    expect(screen.getByText('Individual explanation unavailable')).toBeInTheDocument()
+    expect(screen.getByText(/original individual explanation cannot be reconstructed/i)).toBeInTheDocument()
+    expect(api.getPrediction).toHaveBeenCalledWith(historyItem.id)
+    await user.click(screen.getByRole('button', { name: `Delete record ${historyItem.id}` }))
+    await waitFor(() => expect(api.deletePrediction).toHaveBeenCalledWith(historyItem.id))
+    expect(await screen.findByText('Prediction record deleted.')).toBeInTheDocument()
+    expect(window.confirm).toHaveBeenCalled()
+    expect(screen.queryByText(historyItem.prediction_label)).not.toBeInTheDocument()
+  })
+
+  it('distinguishes an empty history from a database unavailable response', async () => {
+    vi.mocked(api.history).mockResolvedValueOnce(emptyHistory)
+    const { unmount } = render(<HistoryPage />)
+    expect(await screen.findByText('No saved predictions yet')).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(api.history).mockRejectedValueOnce(new ApiError('Prediction history database is not configured.', 503))
+    render(<HistoryPage />)
+    expect(await screen.findByText('MongoDB history unavailable')).toBeInTheDocument()
+    expect(screen.getByText(/not configured or cannot be reached/i)).toBeInTheDocument()
+  })
+})

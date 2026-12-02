@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import {
+  Activity, BarChart3, FileSpreadsheet, FolderClock, Gauge,
+  Menu, Network, ShieldCheck, X,
+} from 'lucide-react'
+import { Button } from '../ui/Button'
+import { usePlatformData } from '../../hooks/usePlatformData'
+
+const navItems = [
+  { to: '/', label: 'Overview', icon: Gauge, end: true },
+  { to: '/assessments/new', label: 'New Assessment', icon: Activity },
+  { to: '/assessments/batch', label: 'Batch Assessment', icon: FileSpreadsheet },
+  { to: '/history', label: 'Prediction History', icon: FolderClock },
+  { to: '/insights', label: 'Model Insights', icon: BarChart3 },
+]
+
+const titles: Record<string, { title: string; description: string }> = {
+  '/': { title: 'Credit risk overview', description: 'Offline model evaluation and research activity' },
+  '/assessments/new': { title: 'New Assessment', description: 'Run one assessment with the saved model' },
+  '/assessments/batch': { title: 'Batch Assessment', description: 'Validate and assess CSV records' },
+  '/history': { title: 'Prediction History', description: 'Review records saved with user consent' },
+  '/insights': { title: 'Model Insights', description: 'Evaluation metrics and model explanations' },
+  '/system': { title: 'System Information', description: 'Live model, API and database status' },
+}
+
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const location = useLocation()
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `nav-link${isActive ? ' nav-link-active' : ''}`
+
+  return (
+    <aside className="sidebar" aria-label="Main navigation">
+      <div className="brand-lockup">
+        <div className="brand-mark" aria-hidden="true"><span /><span /><span /><span /></div>
+        <div>
+          <div className="brand-name">CrediScope</div>
+          <div className="brand-caption">Credit risk research</div>
+        </div>
+      </div>
+
+      <nav className="sidebar-nav">
+        <div className="nav-primary">
+          {navItems.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={linkClass} onClick={onNavigate}>
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </div>
+        <div className="nav-secondary">
+          <div className="nav-divider" />
+          <NavLink to="/system" className={linkClass} onClick={onNavigate}>
+            <Network size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>System Information</span>
+          </NavLink>
+        </div>
+      </nav>
+
+      <div className="sidebar-spacer" />
+      <div className="sidebar-note">
+        <ShieldCheck size={16} aria-hidden="true" />
+        <p>Academic research prototype. Estimates are not lending decisions.</p>
+      </div>
+      <div className="sidebar-footer">
+        <span className="sidebar-footer-mark" aria-hidden="true" />
+        <div className="sidebar-footer-copy"><strong>CrediScope</strong><span>Local research workspace</span></div>
+      </div>
+      <span className="sr-only" aria-live="polite">Current section: {titles[location.pathname]?.title ?? 'Overview'}</span>
+    </aside>
+  )
+}
+
+export function AppShell() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const platform = usePlatformData()
+  const apiLabel = platform.loading
+    ? 'Checking API'
+    : platform.apiReachable
+      ? 'API connected'
+      : platform.apiReachable === false
+        ? 'API unavailable'
+        : 'API status unknown'
+
+  return (
+    <div className="app-frame">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <div className="desktop-sidebar"><Sidebar /></div>
+      {menuOpen && (
+        <div className="mobile-nav-layer">
+          <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />
+          <div className="mobile-nav-panel">
+            <Button variant="ghost" className="mobile-nav-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation">
+              <X size={18} />
+            </Button>
+            <Sidebar onNavigate={() => setMenuOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <div className="app-main-column">
+        <header className="topbar">
+          <Button variant="ghost" className="mobile-menu-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation">
+            <Menu size={20} />
+          </Button>
+          <div className="topbar-meta">
+            <span className="integration-pill" role="status"><span className={`status-dot${platform.apiReachable ? ' status-dot-ready' : ' status-dot-muted'}`} />{apiLabel}</span>
+          </div>
+        </header>
+        <main id="main-content" className="main-content" tabIndex={-1}>
+          <Outlet />
+        </main>
+        <footer className="app-footer">
+          <span>CrediScope · Academic research prototype</span>
+          <span>Uncalibrated estimates · Two-year horizon</span>
+        </footer>
+      </div>
+    </div>
+  )
+}

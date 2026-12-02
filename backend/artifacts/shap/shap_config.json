@@ -1,0 +1,25 @@
+{
+    "explainer": "TreeExplainer",
+    "feature_perturbation": "interventional",
+    "background_samples": 100,
+    "explanation_samples": 500,
+    "feature_names": [
+        "payment__late_30_59_count",
+        "payment__late_60_89_count",
+        "payment__late_90_plus_count",
+        "payment__total_late_count",
+        "payment__any_late_payment",
+        "other__credit_usage",
+        "other__age",
+        "other__debt_burden",
+        "other__monthly_income",
+        "other__active_credit_accounts",
+        "other__property_loans",
+        "other__dependents",
+        "other__missingindicator_age",
+        "other__missingindicator_monthly_income",
+        "other__missingindicator_dependents"
+    ],
+    "output_scale": "Raw model output (log-odds)",
+    "individual_explanation_verified": true
+}

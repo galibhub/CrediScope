@@ -1,0 +1,4 @@
+Dataset,Records,Default_Count,Default_Rate_Percent
+Training,105000,6987,6.654285714285714
+Validation,22501,1575,6.999688902715436
+Testing,22499,1464,6.506955864705098

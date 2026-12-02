@@ -1,0 +1,66 @@
+# Application Architecture
+
+## Runtime
+- Frontend: React + TypeScript + Vite + Tailwind CSS, React Router, Lucide React and Recharts. The responsive Phase 3 foundation is connected to the existing API in Phase 4.
+- Backend: FastAPI + Pydantic; loads the exported joblib pipeline and SHAP artifacts once at startup.
+- Database: MongoDB through the official PyMongo Async driver (`AsyncMongoClient`). Configure `MONGODB_URI` and `MONGODB_DATABASE` through environment variables or `backend/.env`.
+- Model and SHAP artifacts remain local and immutable.
+- Local development: API on `localhost:8000`; optional MongoDB service via root Docker Compose; frontend dev server uses `localhost:5173`.
+
+## Backend module boundaries
+- `app/main.py`: app creation, FastAPI lifespan, artifact and MongoDB lifecycle.
+- `app/core/config.py`: environment settings, CORS, paths and batch limits.
+- `app/core/logging.py`: structured JSON logging without borrower payloads.
+- `app/schemas/`: prediction and history request/response models.
+- `app/db/session.py`: `AsyncMongoClient`, `predictions` collection, connectivity and index initialization.
+- `app/repositories/prediction_repository.py`: asynchronous create, batch-create, paginated list, get and delete.
+- `app/services/`: artifact checks, inference, SHAP and opt-in history behavior.
+- `app/api/`: health, model info, prediction, batch, explain and history routes.
+
+## API contract
+- `GET /health`: separate model, SHAP and MongoDB readiness fields.
+- `GET /model-info`: immutable model name/version, target, threshold, calibration note and held-out test snapshot.
+- `POST /predict`, `POST /predict/batch`: existing inference behavior; optional `?persist=true&save_input_snapshot=false` best-effort history save.
+- `POST /explain`: SHAP output on the raw log-odds scale.
+- `POST /predictions`, `POST /predictions/batch`: compute and persist prediction records (`save_input_snapshot` defaults to `false`).
+- `GET /predictions`: real saved history, paginated and filterable by `predicted_class` and `source`.
+- `GET /predictions/stats?range=7d|30d|all`: privacy-safe MongoDB aggregation for class counts/rate, UTC daily totals, single-vs-batch totals and ten probability buckets. It never loads input snapshots and returns `503` when the database is unavailable.
+- `GET /predictions/{id}`, `DELETE /predictions/{id}`: retrieve/delete a record by UUID.
+
+## MongoDB persistence and privacy
+- Database and collection: configured database (default name `crediscope`) and `predictions` collection.
+- Indexes: `(created_at DESC, _id DESC)`, `(predicted_class ASC, created_at DESC)`, and `(source ASC, created_at DESC)`.
+- IDs are UUID strings; timestamps are UTC. Persisted fields include class, label, probability, threshold, model metadata, source and snapshot consent state.
+- By default, borrower inputs are not stored (`input_snapshot: null`). Store the ten validated feature values only when `save_input_snapshot=true`; no identity fields are accepted or collected.
+- No seed data. History is empty until actual predictions are saved.
+- MongoDB unavailable: `/health` reports degraded and history routes return `503`; inference and SHAP remain usable.
+
+## Frontend module boundaries
+- `frontend/src/App.tsx`: React Router routes with lazy page loading.
+- `frontend/src/components/layout/AppShell.tsx`: responsive sidebar, mobile navigation, header and footer.
+- `frontend/src/components/ui/`: shared buttons, fields, cards, badges, page headings, tables, metrics and loading/error/empty/pending states.
+- `frontend/src/pages/`: live API-backed Overview, New Assessment, Batch Assessment, Prediction History, and System Information; Model Insights reads verified exported evaluation/SHAP artifacts.
+- `frontend/src/lib/api.ts`: centralized typed client configured through `VITE_API_BASE_URL`, mirroring the current FastAPI OpenAPI request and response contracts.
+- `frontend/src/lib/explanation.ts` and `components/data/IndividualPredictionExplanation.tsx`: map returned transformed feature names to the ten submitted inputs, derive only documented delay features from complete inputs, and present the live prediction and individual SHAP response without using preprocessed values as user inputs.
+- `frontend/src/lib/validation.ts` and `csv.ts`: ten-feature validation and bounded CSV parsing/results export aligned with backend constraints.
+- `frontend/src/hooks/usePlatformData.ts`: shared live `/health` and `/model-info` loading for overview/system states.
+- `frontend/src/data/evaluation.ts`: reads the repository's actual model config, held-out metric CSV, confusion matrix CSV and global SHAP CSV. No fabricated predictions or activity.
+- `frontend/src/styles.css`: design tokens and responsive/reduced-motion rules following `docs/DESIGN_SYSTEM.md`.
+
+## Frontend data flow
+- The typed API client reads `VITE_API_BASE_URL`, defaulting to `http://localhost:8000`.
+- Overview and System Information query `/health` and `/model-info`; API, artifact, and MongoDB states are shown separately. Model Insights reads the immutable repository evaluation and SHAP exports.
+- Individual and batch predictions call `/predict` and `/predict/batch`; persistence is disabled unless the user opts in. Snapshot persistence requires a second explicit consent choice. An individual assessment automatically calls `/explain` after a successful prediction; an explicit retry is offered only if that explanation request fails.
+- A successful individual assessment immediately calls `/explain` with the same validated input, independently of history or snapshot consent. The result summary compares the actual uncalibrated score with the response's saved threshold and horizon. Human-readable SHAP groups and top-five chart use that response's per-assessment factors; raw log-odds values are disclosed only in expandable technical details. Missing submitted values remain “Not provided”; transformed/imputed values are never represented as submitted inputs.
+- History detail does not recompute individual SHAP. If original SHAP values were not persisted (the current record contract), it states that the historical explanation cannot be reconstructed, even when an explicitly opted-in input snapshot exists. Model Insights' global SHAP summary remains separate from individual explanations.
+- History calls `/predictions` with page, page size, class and source filters, then uses the record GET/DELETE endpoints. API data only is shown; `503` is presented as unavailable, separately from an empty history.
+- Overview requests `/predictions/stats` directly instead of deriving activity from a page of history. It supports 7-day, 30-day and all-time windows; refetches on a saved-history change event, manual refresh and a 30-second interval while open; and keeps unavailable database state distinct from a valid zero-record result. Activity charts use only saved MongoDB records; offline model metrics remain separately labeled.
+- CSV input is validated before submission; invalid rows are excluded from the batch request and shown with their source row number. Downloaded results contain only actual backend responses.
+- The backend remains usable for prediction and explanation without MongoDB. In that state, history reports unavailable and an opted-in persistence request can return an explicit warning; the frontend does not claim it was saved.
+
+## Operations
+- Copy `backend/.env.example` to `backend/.env` and provide MongoDB settings locally. Never commit `.env` or credentials.
+- `docker compose up -d mongodb` starts an optional local MongoDB instance; set the local URI in `backend/.env` when using it.
+- Atlas connectivity, required indexes and temporary history CRUD were live-verified on 2026-12-02. Keep credentials in ignored `backend/.env`; local QA reported no connection details.
+- Dockerfiles and Compose target native ARM64 for Apple Silicon. Docker was unavailable during final QA, so container image builds and runtime remain unverified.
+- No public deployment or paid cloud resources are configured.

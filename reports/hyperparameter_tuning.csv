@@ -1,0 +1,5 @@
+Model,Best CV PR-AUC,Best Parameters
+XGBoost,0.40013125428207325,"{'model__subsample': 0.9, 'model__reg_lambda': 5, 'model__n_estimators': 400, 'model__min_child_weight': 10, 'model__max_depth': 4, 'model__learning_rate': 0.03, 'model__colsample_bytree': 0.8}"
+HistGradientBoosting,0.39914028805540397,"{'model__min_samples_leaf': 50, 'model__max_leaf_nodes': 15, 'model__max_iter': 200, 'model__learning_rate': 0.1, 'model__l2_regularization': 5}"
+Random Forest,0.3931884684094602,"{'model__n_estimators': 150, 'model__min_samples_split': 10, 'model__min_samples_leaf': 50, 'model__max_features': 'sqrt', 'model__max_depth': None, 'model__class_weight': 'balanced'}"
+Voting Classifier,0.3777652325990089,"{'model__weights': [1, 1, 2], 'model__nb__var_smoothing': 1e-11, 'model__lr__C': 1, 'model__dt__min_samples_leaf': 100, 'model__dt__max_depth': 8}"
