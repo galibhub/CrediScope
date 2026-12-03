@@ -8,8 +8,8 @@ Build a polished, credible academic full-stack application for **explainable est
 - `backend/models/`: exported full sklearn preprocessing + XGBoost pipeline, separate preprocessor/model files, JSON model config and input schema.
 - `backend/artifacts/shap/`: TreeExplainer background, global importance, 500-row validation SHAP values, summary/bar plots and one validation waterfall example.
 - `reports/`: actual offline evaluation reports and experiment comparisons.
-- `frontend/`: placeholder only; React app has not yet been created.
-- PostgreSQL integration and prediction-history persistence have not yet been implemented.
+- `frontend/`: React + TypeScript workspace and public research site are implemented. Public routes are `/`, `/about`, `/methodology`, and `/demo`; workspace routes are under `/workspace`. The demo uses real prediction/SHAP endpoints with all persistence options disabled. See `docs/STATUS.md` for current QA.
+- MongoDB prediction-history persistence is implemented with PyMongo Async; live Atlas ping, indexes, CRUD, snapshot consent behavior, cleanup and frontend history integration were verified on 2026-12-02. See `docs/STATUS.md` for the current QA state.
 - `notebooks/` contains only a README placeholder. The original Colab `.ipynb` is not in this ZIP; copy it here separately if needed.
 - Raw dataset is not included. Inference uses the saved pipeline and does not require retraining or the raw dataset.
 
@@ -43,7 +43,7 @@ The saved model expects the original 10 inputs plus derived columns in `model_co
 - `shap_waterfall_example.png` is a validation-set example, not a current customer prediction.
 
 ## Product principles
-- Build backend first, then database, then frontend, then integration and final QA.
+- Backend and MongoDB persistence are implemented; frontend/API integration and local browser QA are complete. Atlas connectivity and history CRUD have been live-verified; do not repeat unnecessary live operations.
 - UI must look like a serious financial analytics/research product: restrained, clean, information-dense, accessible, responsive. No generic AI gradients, neon colors, fake activity, decorative charts, or made-up customers.
 - Dashboard uses actual report files for offline test evaluation. Live history and monitoring panels stay empty until actual records exist.
 - Explain that this is an academic estimate, within a two-year horizon, with uncalibrated probability output. Never imply loan approval/denial.

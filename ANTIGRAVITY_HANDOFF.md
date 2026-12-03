@@ -17,7 +17,7 @@
 
 Phase 1: Audit and test the FastAPI backend.
 Phase 2: Finalize prediction and SHAP endpoints.
-Phase 3: Integrate PostgreSQL.
+Phase 3: MongoDB persistence (implemented; Atlas verification pending).
 Phase 4: Build the React and Tailwind frontend.
 Phase 5: Create the analytics dashboard.
 Phase 6: Integrate individual and batch prediction.

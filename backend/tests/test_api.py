@@ -324,17 +324,28 @@ def test_shap_explanation_shape_direction_and_additivity(client: TestClient):
     )
 
 
-def test_cors_allows_configured_origin_and_blocks_unknown_origin(client: TestClient):
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ],
+)
+def test_cors_allows_local_dev_origins(client: TestClient, origin: str):
     allowed = client.options(
         "/predict",
         headers={
-            "Origin": "http://localhost:5173",
+            "Origin": origin,
             "Access-Control-Request-Method": "POST",
         },
     )
     assert allowed.status_code == 200
-    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert allowed.headers.get("access-control-allow-origin") == origin
 
+
+def test_cors_blocks_unknown_origin(client: TestClient):
     disallowed = client.options(
         "/predict",
         headers={

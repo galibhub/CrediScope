@@ -3,10 +3,10 @@
 Use one prompt at a time. The full context is in `AGENTS.md` and `AGENT_CONTEXT.md`; do not paste the complete project history into chat.
 
 ## Start — Phase 0 + Phase 1 (backend)
-Read `AGENTS.md`, `AGENT_CONTEXT.md`, `docs/STATUS.md`, `docs/IMPLEMENTATION_ROADMAP.md`, and `docs/DATA_AND_MODEL_CONTRACT.md`. Inspect the repository and execute Phase 0, then complete Phase 1 only. Use terminal tools to run the backend and tests; do not stop at a plan. Preserve all model artifacts, threshold, feature order and reports. Update STATUS, CHANGELOG and DECISIONS_LOG with actual results. Do not start PostgreSQL or frontend until Phase 1 acceptance checks pass. Keep changes small and report blockers precisely.
+Read `AGENTS.md`, `AGENT_CONTEXT.md`, `docs/STATUS.md`, `docs/IMPLEMENTATION_ROADMAP.md`, and `docs/DATA_AND_MODEL_CONTRACT.md`. Inspect the repository and execute Phase 0, then complete Phase 1 only. Use terminal tools to run the backend and tests; do not stop at a plan. Preserve all model artifacts, threshold, feature order and reports. Update STATUS, CHANGELOG and DECISIONS_LOG with actual results. Do not start the frontend until Phase 1 acceptance checks pass. Keep changes small and report blockers precisely.
 
-## Phase 2 — PostgreSQL
-Read the agent rules and current STATUS. Implement only Phase 2 from the roadmap: PostgreSQL, SQLAlchemy, Alembic, privacy-aware prediction history, pagination and deletion. No fake seed records. Run migrations and tests, update docs, then stop.
+## Phase 2 — MongoDB migration (complete)
+MongoDB history persistence uses PyMongo Async. Check `docs/STATUS.md`; Atlas verification waits for a user-provided `MONGODB_URI`. Do not reintroduce PostgreSQL, SQLAlchemy, Alembic or Motor.
 
 ## Phase 3 — Frontend foundation
 Read the agent rules, product requirements, architecture and design system. Implement only Phase 3: React + TypeScript + Vite + Tailwind, polished responsive app shell, navigation and reusable UI primitives. No mock predictions, fake customers or decorative fake charts. Run build/lint/type checks, update docs, then stop.

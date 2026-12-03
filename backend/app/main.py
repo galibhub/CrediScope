@@ -19,22 +19,23 @@ def create_app(app_settings: Settings = settings) -> FastAPI:
     """Create and configure the CrediScope FastAPI application."""
     logger = configure_logging(app_settings.log_level)
     registry = ArtifactRegistry(app_settings)
-    db_manager = DatabaseManager(
-        app_settings.database_url,
-        pool_pre_ping=app_settings.db_pool_pre_ping,
-    )
+    db_manager = DatabaseManager(app_settings.mongodb_uri, app_settings.mongodb_database)
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI):
         fastapi_app.state.registry.initialize()
+        try:
+            await fastapi_app.state.db_manager.initialize()
+        except Exception as exc:
+            log_event(logger, logging.WARNING, "mongodb_startup_unavailable", error_type=type(exc).__name__)
         log_event(
             logger,
             logging.INFO,
             "startup_complete",
-            database_configured=fastapi_app.state.db_manager.is_configured,
+            mongodb_configured=fastapi_app.state.db_manager.is_configured,
         )
         yield
-        fastapi_app.state.db_manager.dispose()
+        await fastapi_app.state.db_manager.close()
         log_event(logger, logging.INFO, "shutdown_complete")
 
     fastapi_app = FastAPI(

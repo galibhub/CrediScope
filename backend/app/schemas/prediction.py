@@ -98,9 +98,9 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     shap_loaded: bool
     artifacts_verified: bool
-    database_configured: bool = False
-    database_connected: bool = False
-    database_status: Literal["not_configured", "connected", "unavailable"] = "not_configured"
+    mongodb_configured: bool = False
+    mongodb_connected: bool = False
+    mongodb_status: Literal["not_configured", "connected", "unavailable"] = "not_configured"
     detail: Optional[str] = None
 
 
@@ -139,6 +139,9 @@ class PredictionResponse(BaseModel):
     persisted: bool = False
     input_snapshot_saved: bool = False
     persistence_warning: Optional[str] = None
+    batch_id: Optional[UUID] = None
+    original_row_number: Optional[int] = None
+    shap_explanation_saved: bool = False
 
 
 class BatchPredictionResponse(BaseModel):
@@ -146,6 +149,7 @@ class BatchPredictionResponse(BaseModel):
 
     total_customers: int
     results: List[PredictionResponse]
+    batch_id: Optional[UUID] = None
 
 
 class ShapFactor(BaseModel):

@@ -1,20 +1,51 @@
 services:
-  postgres:
-    image: postgres:18-alpine
-    container_name: crediscope-postgres
+  backend:
+    platform: ${CREDISCOPE_PLATFORM:-linux/arm64}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - ./backend/.env
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-crediscope}
-      POSTGRES_USER: ${POSTGRES_USER:-crediscope}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell or .env file}
+      CORS_ORIGINS: ${CREDISCOPE_DOCKER_CORS_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173,http://127.0.0.1:5173}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - crediscope_pgdata:/var/lib/postgresql/data
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-crediscope} -d ${POSTGRES_DB:-crediscope}"]
-      interval: 5s
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/model-info', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  frontend:
+    platform: ${CREDISCOPE_PLATFORM:-linux/arm64}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:4173:80"
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8
+    platform: ${CREDISCOPE_PLATFORM:-linux/arm64}
+    profiles: ["local-db"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - crediscope_mongodb_data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
-  crediscope_pgdata:
+  crediscope_mongodb_data:

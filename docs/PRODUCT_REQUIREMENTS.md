@@ -45,8 +45,11 @@ No borrower account, name, email, national ID, phone, or real customer identity 
 ### Prediction history
 - Empty state on first run.
 - Show only real saved predictions, with timestamp, result, estimated score, model version and source.
+- Provide All Predictions, Individual Assessments and Batch Assessments views with ID search, class/source/date filters, pagination, batch grouping and record deletion.
+- A batch has one unique batch ID and one UUID prediction record for every valid CSV row, retaining that row's original CSV line number. Batch summaries and individual predictions must remain distinct.
+- Prediction detail includes class, uncalibrated score, saved threshold, timestamp, horizon, human-readable interpretation, consented inputs and that record's saved individual SHAP explanation when available.
 - No preloaded fictitious users or fabricated history.
-- Default storage should avoid raw borrower values. If the user opts to save input snapshots for reproducibility, communicate this and provide delete controls.
+- Independently default off: saving prediction history, an input snapshot, and individual SHAP data. Explain each choice and provide deletion controls. Do not recalculate a missing historical explanation or substitute global SHAP.
 
 ### Model monitoring
 - Before records exist, show a clear no-data state.
@@ -54,8 +57,8 @@ No borrower account, name, email, national ID, phone, or real customer identity 
 - Do not claim drift, accuracy, recall or calibration from predictions alone. Ground-truth labels are needed for performance monitoring; display that limitation.
 
 ## Functional requirements
-- REST API for health, model info, single prediction, batch prediction, SHAP explanation, prediction history and deletion.
-- PostgreSQL for real history only; migrations and environment-based connection settings.
+- REST API for health, model info, single prediction, batch prediction, SHAP explanation, paginated/filterable prediction and batch history, detail retrieval and deletion.
+- MongoDB for real history only; environment-based connection settings and truthful empty states.
 - React + TypeScript + Vite + Tailwind frontend; reusable form, metric, table, chart, alert and empty-state components.
 - Loading, validation, API failure, empty and success states for every major workflow.
 - Accessible labels, keyboard navigation, focus states, contrast and responsive layouts.

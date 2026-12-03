@@ -65,7 +65,7 @@ def home() -> HomeResponse:
 
 
 @router.get("/health", response_model=HealthResponse, tags=["Service"])
-def health(request: Request) -> HealthResponse | JSONResponse:
+async def health(request: Request) -> HealthResponse | JSONResponse:
     """Report model pipeline and SHAP explainer readiness."""
     registry = getattr(request.app.state, "registry", None)
     if registry is None:
@@ -100,7 +100,7 @@ def health(request: Request) -> HealthResponse | JSONResponse:
     if db_manager is None:
         db_configured, db_connected, db_error = False, False, None
     else:
-        db_configured, db_connected, db_error = db_manager.check_connection()
+        db_configured, db_connected, db_error = await db_manager.check_connection()
 
     if not db_configured:
         db_status = "not_configured"
@@ -115,10 +115,10 @@ def health(request: Request) -> HealthResponse | JSONResponse:
             model_loaded=artifacts.pipeline is not None,
             shap_loaded=artifacts.explainer is not None,
             artifacts_verified=True,
-            database_configured=True,
-            database_connected=False,
-            database_status=db_status,
-            detail=f"Database unreachable ({db_error or 'connection_failed'}); prediction endpoints remain available.",
+            mongodb_configured=True,
+            mongodb_connected=False,
+            mongodb_status=db_status,
+            detail=f"MongoDB unreachable ({db_error or 'connection_failed'}); prediction endpoints remain available.",
         )
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -130,9 +130,9 @@ def health(request: Request) -> HealthResponse | JSONResponse:
         model_loaded=artifacts.pipeline is not None,
         shap_loaded=artifacts.explainer is not None,
         artifacts_verified=True,
-        database_configured=db_configured,
-        database_connected=db_connected,
-        database_status=db_status,
+        mongodb_configured=db_configured,
+        mongodb_connected=db_connected,
+        mongodb_status=db_status,
     )
 
 
@@ -166,12 +166,12 @@ def model_info(request: Request) -> ModelInfoResponse:
 
 
 @router.post("/predict", response_model=PredictionResponse, tags=["Prediction"])
-def predict(
+async def predict(
     customer: BorrowerInput,
     request: Request,
     persist: bool = Query(
         default=False,
-        description="When true, attempts to save prediction metadata to PostgreSQL.",
+        description="When true, attempts to save prediction metadata to MongoDB.",
     ),
     save_input_snapshot: bool = Query(
         default=False,
@@ -180,6 +180,7 @@ def predict(
             "Defaults to false (opt-out)."
         ),
     ),
+    save_shap_explanation: bool = Query(default=False, description="Explicit consent to store the individual SHAP explanation when history is enabled."),
 ) -> PredictionResponse:
     """Estimate serious delinquency within two years for one borrower."""
     artifacts = _get_artifacts(request)
@@ -197,19 +198,21 @@ def predict(
             )
         else:
             try:
-                saved = persist_computed_predictions(
+                saved = (await persist_computed_predictions(
                     db_manager,
                     artifacts=artifacts,
                     customers=[customer],
                     predictions=[result],
                     save_input_snapshot=save_input_snapshot,
+                    save_shap_explanation=save_shap_explanation,
                     source="single",
-                )[0]
+                ))[0]
                 result = result.model_copy(
                     update={
                         "prediction_id": saved.id,
                         "persisted": True,
                         "input_snapshot_saved": saved.save_input_snapshot,
+                        "shap_explanation_saved": saved.save_shap_explanation,
                     }
                 )
             except (DatabaseUnavailableError, PersistenceOperationError) as exc:
@@ -242,7 +245,7 @@ def predict(
     response_model=BatchPredictionResponse,
     tags=["Prediction"],
 )
-def predict_batch(
+async def predict_batch(
     request: Request,
     customers: Annotated[
         List[BorrowerInput],
@@ -254,7 +257,7 @@ def predict_batch(
     ],
     persist: bool = Query(
         default=False,
-        description="When true, attempts to save prediction metadata to PostgreSQL.",
+        description="When true, attempts to save prediction metadata to MongoDB.",
     ),
     save_input_snapshot: bool = Query(
         default=False,
@@ -263,6 +266,10 @@ def predict_batch(
             "Defaults to false (opt-out)."
         ),
     ),
+    save_shap_explanation: bool = Query(default=False, description="Explicit consent to store individual SHAP explanations when history is enabled."),
+    original_row_numbers: List[int] = Query(default=[]),
+    submitted_rows: int | None = Query(default=None, ge=1, le=500),
+    invalid_rows: int = Query(default=0, ge=0, le=500),
 ) -> BatchPredictionResponse:
     """Run validated batch inference for up to 500 borrower records."""
     if len(customers) > settings.max_batch_size:
@@ -273,6 +280,16 @@ def predict_batch(
 
     artifacts = _get_artifacts(request)
     results = run_batch_prediction(artifacts, customers)
+    if original_row_numbers and (
+        len(original_row_numbers) != len(customers)
+        or any(row < 1 for row in original_row_numbers)
+        or len(set(original_row_numbers)) != len(original_row_numbers)
+    ):
+        raise HTTPException(status_code=422, detail="original_row_numbers must be unique positive values matching the valid predictions.")
+    if submitted_rows is not None and submitted_rows != len(customers) + invalid_rows:
+        raise HTTPException(status_code=422, detail="submitted_rows must equal valid predictions plus invalid_rows.")
+    source_rows = original_row_numbers or list(range(1, len(customers) + 1))
+    batch_id = None
 
     if persist:
         db_manager = getattr(request.app.state, "db_manager", None)
@@ -289,20 +306,28 @@ def predict_batch(
             ]
         else:
             try:
-                saved_items = persist_computed_predictions(
+                saved_items = await persist_computed_predictions(
                     db_manager,
                     artifacts=artifacts,
                     customers=customers,
                     predictions=results,
                     save_input_snapshot=save_input_snapshot,
                     source="batch",
+                    save_shap_explanation=save_shap_explanation,
+                    original_row_numbers=source_rows,
+                    submitted_rows=submitted_rows if submitted_rows is not None else len(customers),
+                    invalid_rows=invalid_rows,
                 )
+                batch_id = saved_items[0].batch_id if saved_items else None
                 results = [
                     item.model_copy(
                         update={
                             "prediction_id": saved.id,
                             "persisted": True,
                             "input_snapshot_saved": saved.save_input_snapshot,
+                            "shap_explanation_saved": saved.save_shap_explanation,
+                            "batch_id": saved.batch_id,
+                            "original_row_number": saved.original_row_number,
                         }
                     )
                     for item, saved in zip(results, saved_items)
@@ -336,6 +361,7 @@ def predict_batch(
     return BatchPredictionResponse(
         total_customers=len(results),
         results=results,
+        batch_id=batch_id,
     )
 
 

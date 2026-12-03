@@ -143,7 +143,7 @@ npm ci
 npm run dev
 ```
 
-The development server is available at `http://127.0.0.1:5173`. Set `VITE_API_BASE_URL` in `frontend/.env.local` if the API runs at another address. FastAPI's local default is `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`.
+Vite prefers `http://127.0.0.1:5173` and uses the next available port if it is occupied. Set `VITE_API_BASE_URL` in `frontend/.env.local` if the API runs at another address. FastAPI's local default is `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`. The backend CORS defaults allow localhost and loopback frontend origins on ports 5173 and 5174.
 
 ## Tests
 
