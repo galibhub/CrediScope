@@ -7,6 +7,8 @@ import { ApiError, api } from '../lib/api'
 import { AssessmentPage } from './AssessmentPage'
 import { BatchAssessmentPage } from './BatchAssessmentPage'
 import { HistoryPage } from './HistoryPage'
+import { downloadAssessmentPdf } from '../lib/assessmentReport'
+import { MAX_CSV_BYTES } from '../lib/csv'
 
 vi.mock('../lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/api')>()
@@ -25,6 +27,8 @@ vi.mock('../lib/api', async (importOriginal) => {
     },
   }
 })
+
+vi.mock('../lib/assessmentReport', () => ({ downloadAssessmentPdf: vi.fn().mockResolvedValue(undefined) }))
 
 const prediction: PredictionResponse = {
   prediction: 1,
@@ -135,10 +139,27 @@ describe('assessment workflow', () => {
     expect(screen.getByText('Late payment variables overlap.')).toBeInTheDocument()
     expect(screen.getByText('Individual vs global explanation')).toBeInTheDocument()
     expect(screen.getAllByText(/Not derived · one or more delay inputs were not provided/).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(downloadAssessmentPdf).toHaveBeenCalledWith(expect.objectContaining({
+      input: expect.objectContaining({ credit_usage: 0.42 }),
+      prediction,
+      explanation,
+    })))
   })
 })
 
 describe('batch workflow', () => {
+  it('rejects empty and over-limit uploads before parsing or submitting', async () => {
+    const user = userEvent.setup()
+    render(<BatchAssessmentPage />)
+    const filePicker = screen.getByLabelText('Choose CSV file')
+    await user.upload(filePicker, new File([], 'empty.csv', { type: 'text/csv' }))
+    expect(await screen.findByText('The selected CSV file is empty.')).toBeInTheDocument()
+    await user.upload(filePicker, new File([new Uint8Array(MAX_CSV_BYTES + 1)], 'too-large.csv', { type: 'text/csv' }))
+    expect(await screen.findByText('CSV files must be 2 MB or smaller.')).toBeInTheDocument()
+    expect(api.predictBatch).not.toHaveBeenCalled()
+  })
+
   it('validates CSV rows and submits only valid rows to the batch endpoint', async () => {
     const user = userEvent.setup()
     vi.mocked(api.predictBatch).mockResolvedValue({ total_customers: 1, results: [{ ...prediction, persisted: false, prediction_id: null }], batch_id: null })
@@ -160,7 +181,7 @@ describe('batch workflow', () => {
       property_loans: 1, late_60_89_count: null, dependents: null,
     }], { persist: false, saveInputSnapshot: false, saveShapExplanation: false, originalRowNumbers: [2], submittedRows: 2, invalidRows: 1 })
     expect(screen.getByText('Serious Delinquency Predicted')).toBeInTheDocument()
-    expect(screen.getByText(/Invalid · credit_usage/)).toBeInTheDocument()
+    expect(screen.getByText(/Rejected · credit_usage/)).toBeInTheDocument()
   })
 
   it('rejects CSV headers outside the backend input contract', async () => {
@@ -169,7 +190,7 @@ describe('batch workflow', () => {
     await user.upload(screen.getByLabelText('Choose CSV file'), new File([
       'credit_usage,debt_burden,active_credit_accounts,property_loans,email\n0.4,0.2,5,1,x@example.test',
     ], 'unknown-column.csv', { type: 'text/csv' }))
-    expect(await screen.findByText(/Unknown column: email/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Unknown column: email/)).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /Run 1 valid assessment/i })).toBeDisabled()
     expect(api.predictBatch).not.toHaveBeenCalled()
   })
@@ -230,6 +251,12 @@ describe('prediction history states', () => {
     expect(screen.getByText('Individual explanation unavailable')).toBeInTheDocument()
     expect(screen.getByText(/neither an input snapshot nor an individual SHAP explanation was saved/i)).toBeInTheDocument()
     expect(api.getPrediction).toHaveBeenCalledWith(historyItem.id)
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(downloadAssessmentPdf).toHaveBeenCalledWith(expect.objectContaining({
+      input: null,
+      reference: historyItem.id,
+      explanation: null,
+    })))
     await user.click(screen.getByRole('button', { name: `Delete record ${historyItem.id}` }))
     await waitFor(() => expect(api.deletePrediction).toHaveBeenCalledWith(historyItem.id))
     expect(await screen.findByText('Prediction record deleted.')).toBeInTheDocument()

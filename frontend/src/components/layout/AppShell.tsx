@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  Activity, BarChart3, FileSpreadsheet, FolderClock, Gauge,
+  Activity, BarChart3, FileSpreadsheet, FolderClock, Gauge, House,
   Menu, Network, ShieldCheck, X,
 } from 'lucide-react'
-import { Button } from '../ui/Button'
+import { PlatformDataProvider } from '../../hooks/PlatformDataProvider'
 import { usePlatformData } from '../../hooks/usePlatformData'
 
 const navItems = [
@@ -32,15 +32,21 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <aside className="sidebar" aria-label="Main navigation">
-      <div className="brand-lockup">
+      <Link className="brand-lockup" to="/" onClick={onNavigate} aria-label="CrediScope home">
         <div className="brand-mark" aria-hidden="true"><span /><span /><span /><span /></div>
         <div>
           <div className="brand-name">CrediScope</div>
           <div className="brand-caption">Credit risk research</div>
         </div>
-      </div>
+      </Link>
 
       <nav className="sidebar-nav">
+        <div className="nav-home">
+          <NavLink to="/" end className={linkClass} onClick={onNavigate} aria-label="Back to website home">
+            <House size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Home</span>
+          </NavLink>
+        </div>
         <div className="nav-section-label">WORKSPACE</div>
         <div className="nav-primary">
           {navItems.map(({ to, label, icon: Icon }) => (
@@ -74,8 +80,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-export function AppShell() {
+function AppShellLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const location = useLocation()
   const platform = usePlatformData()
   const apiLabel = platform.loading
     ? 'Checking API'
@@ -85,28 +94,43 @@ export function AppShell() {
         ? 'API unavailable'
         : 'API status unknown'
 
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false)
+    requestAnimationFrame(() => menuButtonRef.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    closeButtonRef.current?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu()
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen, closeMenu])
+
   return (
     <div className="app-frame">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <div className="desktop-sidebar"><Sidebar /></div>
       {menuOpen && (
         <div className="mobile-nav-layer">
-          <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />
-          <div className="mobile-nav-panel">
-            <Button variant="ghost" className="mobile-nav-close" onClick={() => setMenuOpen(false)} aria-label="Close navigation">
+          <button className="mobile-nav-backdrop" aria-label="Dismiss navigation backdrop" onClick={closeMenu} />
+          <div className="mobile-nav-panel" id="workspace-mobile-navigation" aria-label="Mobile navigation">
+            <button ref={closeButtonRef} className="button button-ghost mobile-nav-close" onClick={closeMenu} aria-label="Close navigation" type="button">
               <X size={18} />
-            </Button>
-            <Sidebar onNavigate={() => setMenuOpen(false)} />
+            </button>
+            <Sidebar onNavigate={closeMenu} />
           </div>
         </div>
       )}
 
       <div className="app-main-column">
         <header className="topbar">
-          <Button variant="ghost" className="mobile-menu-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation">
+          <button ref={menuButtonRef} className="button button-ghost mobile-menu-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-mobile-navigation" type="button">
             <Menu size={20} />
-          </Button>
-          <div className="workspace-context" aria-hidden="true">LOCAL RESEARCH WORKSPACE <span>·</span> {titles[window.location.pathname]?.title ?? 'CrediScope'}</div>
+          </button>
+          <div className="workspace-context" aria-hidden="true">LOCAL RESEARCH WORKSPACE <span>·</span> {titles[location.pathname]?.title ?? 'CrediScope'}</div>
           <div className="topbar-meta">
             <span className="integration-pill" role="status"><span className={`status-dot${platform.apiReachable ? ' status-dot-ready' : ' status-dot-muted'}`} />{apiLabel}</span>
           </div>
@@ -121,4 +145,8 @@ export function AppShell() {
       </div>
     </div>
   )
+}
+
+export function AppShell() {
+  return <PlatformDataProvider><AppShellLayout /></PlatformDataProvider>
 }

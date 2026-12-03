@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button'
 import { PageHeading } from '../components/ui/PageHeading'
 import { api, type PredictionResponse } from '../lib/api'
 import { notifyPredictionHistoryChanged } from '../lib/historyEvents'
-import { buildResultsCsv, csvTemplate, MAX_BATCH_ROWS, MAX_CSV_BYTES, parseBatchCsv, type CsvPredictionRow, type ParsedBatchCsv } from '../lib/csv'
+import { buildRejectedRowsCsv, buildResultsCsv, csvSample, csvTemplate, MAX_BATCH_ROWS, MAX_CSV_BYTES, parseBatchCsv, type CsvPredictionRow, type ParsedBatchCsv } from '../lib/csv'
 
 const columns = [
   'credit_usage', 'age', 'late_30_59_count', 'debt_burden', 'monthly_income',
@@ -43,6 +43,7 @@ export function BatchAssessmentPage() {
 
   const validRows = parsed?.rows.filter((row) => row.input && Object.keys(row.errors).length === 0) ?? []
   const invalidRows = parsed?.rows.filter((row) => !row.input || Object.keys(row.errors).length > 0) ?? []
+  const rejectedCount = parsed?.errors.length ? parsed.rows.length : invalidRows.length
   const savedDataLabels = [
     completed.some(({ prediction }) => prediction.input_snapshot_saved) ? 'input snapshots' : null,
     completed.some(({ prediction }) => prediction.shap_explanation_saved) ? 'individual SHAP explanations' : null,
@@ -114,6 +115,7 @@ export function BatchAssessmentPage() {
   }
 
   const downloadTemplate = () => downloadText('crediscope-batch-template.csv', csvTemplate)
+  const downloadSample = () => downloadText('crediscope-synthetic-sample.csv', csvSample)
   const resultByRow = new Map(completed.map((item) => [item.row.rowNumber, item.prediction]))
   const batchStage = completed.length > 0 ? 3 : parsed ? 2 : 1
 
@@ -134,7 +136,7 @@ export function BatchAssessmentPage() {
         </div>
         <div className="batch-upload-lower">
           <span>Use exact API field names. Optional inputs may be blank.</span>
-          <button type="button" className="text-button" onClick={downloadTemplate}><Download size={14} />Download header-only template</button>
+          <div className="batch-template-actions"><button type="button" className="text-button" onClick={downloadTemplate}><Download size={14} />Header-only template</button><button type="button" className="text-button" onClick={downloadSample}><Download size={14} />Synthetic sample CSV</button></div>
         </div>
         {fileName && <div className="selected-file"><FileSpreadsheet size={15} /><span>{fileName}</span><Badge>{parsed?.rows.length ?? 0} data rows</Badge></div>}
         {uploadError && <div className="inline-error" role="alert"><AlertCircle size={15} />{uploadError}</div>}
@@ -178,7 +180,7 @@ export function BatchAssessmentPage() {
           </div>
           {pending && <LoadingState label={`Submitting ${validRows.length} valid rows to the saved model`} />}
           {requestError && <ErrorState title="Batch request failed" description={requestError} />}
-          {success && <div className="success-notice" role="status"><CheckCircle2 size={16} />{success}</div>}
+          {success && <><div className="success-notice" role="status"><CheckCircle2 size={16} />{success}</div><div className="batch-result-summary"><strong>Batch results</strong><span>{completed.length} successful · {rejectedCount} rejected · {parsed.rows.length} input rows</span></div></>}
           {saveHistory && completed.length > 0 && completed.some(({ prediction }) => !prediction.persisted) && <div className="inline-error" role="status"><AlertCircle size={15} />Batch predictions completed, but one or more records were not saved. Check API/MongoDB availability; no save is claimed.</div>}
           {saveHistory && completed.length > 0 && completed.every(({ prediction }) => prediction.persisted) && <div className="success-notice" role="status"><CheckCircle2 size={15} />All results were saved to history. {savedDataLabels.length ? `Also saved with separate consent: ${savedDataLabels.join(' and ')}.` : 'Only prediction metadata was saved.'}</div>}
         </Card>
@@ -186,7 +188,7 @@ export function BatchAssessmentPage() {
 
       {parsed && parsed.rows.length > 0 && (
         <Card>
-          <CardHeader title="Row results" description="Invalid inputs are reported by CSV row. Valid records show actual API output after assessment." action={completed.length > 0 ? <Button variant="secondary" type="button" onClick={downloadResults}><Download size={14} />Download results CSV</Button> : undefined} />
+          <CardHeader title="Row results" description="Invalid inputs are reported by CSV row. Valid records show actual API output after assessment." action={<div className="batch-export-actions">{rejectedCount > 0 && <Button variant="secondary" type="button" onClick={() => downloadText('crediscope-rejected-rows.csv', buildRejectedRowsCsv(parsed))}><Download size={14} />Rejected rows CSV ({rejectedCount})</Button>}{completed.length > 0 && <Button variant="secondary" type="button" onClick={downloadResults}><Download size={14} />Download results CSV</Button>}</div>} />
           <div className="table-scroll batch-table-scroll">
             <table className="data-table batch-table">
               <caption className="sr-only">CSV input validation and actual batch prediction results by source row.</caption>
@@ -194,11 +196,12 @@ export function BatchAssessmentPage() {
               <tbody>{parsed.rows.map((row) => {
                 const result = resultByRow.get(row.rowNumber)
                 const rowErrors = Object.entries(row.errors).map(([field, message]) => `${field}: ${message}`)
+                const rejectionReasons = [...parsed.errors, ...rowErrors]
                 return <tr key={row.rowNumber}>
                   <th scope="row">{row.rowNumber}</th>
                   <td>{row.values.credit_usage || '—'}</td>
                   <td>{row.values.debt_burden || '—'}</td>
-                  <td>{rowErrors.length ? <span className="validation-bad" title={rowErrors.join(' ')}><AlertCircle size={13} />Invalid · {rowErrors.join(' ')}</span> : result ? <span className="validation-good"><CheckCircle2 size={13} />Completed</span> : <span className="validation-neutral">Validated</span>}</td>
+                  <td>{rejectionReasons.length ? <span className="validation-bad" title={rejectionReasons.join(' ')}><AlertCircle size={13} />Rejected · {rejectionReasons.join(' ')}</span> : result ? <span className="validation-good"><CheckCircle2 size={13} />Completed</span> : <span className="validation-neutral">Validated</span>}</td>
                   <td>{result ? result.prediction_label : '—'}</td>
                   <td>{result ? `${(result.estimated_probability * 100).toFixed(2)}%` : '—'}</td>
                 </tr>

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03 — Correct Home navigation in active local app
+- Found that port 5173 served the duplicate `/Users/galib/Downloads/CrediScope-main` checkout. Replaced it with the current repository's Vite server on port 5173.
+- Moved visible Home navigation above the Workspace group, added a home icon and accessible label, and retained the logo link to `/`. Home and Overview remain separate routes.
+- Verified desktop/mobile browser navigation, nested-route refresh, and back/forward; navigation tests **5 passed**, typecheck/lint passed. No backend or stored-data changes.
+
+## 2026-12-03 — Final product refinement
+- Fixed CrediScope logo and explicit Home navigation to return to the public landing page; added mobile drawer Escape/focus support and route tests.
+- Added client-generated PDF reports for new and saved assessments and a live what-if comparison that opts out of persistence. The report includes SHAP only when a matching individual explanation is available.
+- Improved batch guidance, template/sample download choices, rejected-row export, and successful-result CSV coverage. Added a shared platform health/model-info provider and clarified the model card/methodology.
+- Verification: backend 56 passed, 2 skipped; frontend typecheck/lint/build passed and 51 tests across 13 files passed. API/MongoDB/model/SHAP checks were read-only; synthetic prediction, 2-row batch, SHAP, and what-if used persistence off. 24 browser route/viewport combinations rendered without horizontal overflow.
+- No model or data change; no user history write/delete, commit, push, or deployment. Full report: `reports/qa/FINAL_IMPLEMENTATION_REPORT.md`.
+
 ## 2026-12-03 — Workspace workflow refinement
 - Added clear Workspace/Platform navigation labels and a current-page context strip to the application shell.
 - Added valid-required-field progress and direct section navigation to individual assessment. Added batch workflow stage cues for file selection, validation, and results; current state is exposed accessibly.

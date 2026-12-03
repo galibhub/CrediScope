@@ -1,5 +1,13 @@
 # Decisions Log
 
+## 2026-12-03 — Final workflow, reporting, and local verification
+- **Route the brand and Home affordance to `/`:** The shell is shared with the workspace, so returning Home must leave `/workspace/...`; Overview remains a distinct workspace destination. Mobile drawer dismissal restores focus and Escape closes it.
+- **Generate assessment PDFs from available response evidence:** Use the received prediction and only matching, saved/returned individual SHAP; do not recompute or substitute global SHAP. Historical reports explicitly say when input snapshots or SHAP were not retained. PDF generation stays client-side.
+- **Keep scenario comparison ephemeral:** Call the existing prediction and explanation endpoints with all persistence flags false; describe changes as hypothetical, not causal or calibrated.
+- **Keep original batch row identity and values:** Rejected exports preserve the source cells and reasons; successful CSV rows keep source order. Do not merge equal-valued rows because equal feature inputs are not proof of a duplicate customer.
+- **Consolidate platform status polling in the shell provider:** Overview, System, and shared navigation consume one initial health/model-info request pair instead of issuing duplicate requests.
+- **Verification and safety:** 56 backend tests passed (2 opt-in live-write cases skipped), 51 frontend tests passed, typecheck/lint/build passed, and actual live API checks used only unsaved synthetic inputs plus read-only history/analytics requests. Protected model/SHAP/metric artifacts were confirmed unchanged. No user data was written or deleted.
+
 ## 2026-12-03 — Assessment progress and batch-stage guidance
 - **Use input-validity progress:** Count only required fields that have a non-empty value accepted by the existing input validator. This keeps the progress indicator tied to the current API contract without adding a separate validation implementation.
 - **Keep batch guidance state-derived:** The three workflow steps reflect the existing file selection, parsed validation, and actual completed-result states. No prediction or persistence is triggered by the indicator.

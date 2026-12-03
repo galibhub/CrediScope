@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, TriangleAlert } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Download, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, CardHeader } from '../ui/Surface'
 import { Button } from '../ui/Button'
@@ -67,13 +67,15 @@ function ContributionChart({ factors, input }: { factors: ShapFactor[]; input: B
   </>
 }
 
-export function IndividualPredictionExplanation({ prediction, input, explanation, loading, error, onRetry }: {
+export function IndividualPredictionExplanation({ prediction, input, explanation, loading, error, onRetry, onDownloadReport, reportPending = false }: {
   prediction: PredictionResponse
   input: BorrowerInput
   explanation: ExplanationResponse | null
   loading: boolean
   error: string | null
   onRetry: () => void
+  onDownloadReport?: () => void
+  reportPending?: boolean
 }) {
   const comparison = comparePredictionToThreshold(prediction, input)
   const groups = explanation ? splitShapFactors(explanation.all_factors) : null
@@ -85,7 +87,7 @@ export function IndividualPredictionExplanation({ prediction, input, explanation
 
   return <>
     <Card className="prediction-result" aria-live="polite">
-      <CardHeader title="Assessment summary" description="A plain-language reading of the saved model’s response." action={<Badge tone={prediction.prediction === 1 ? 'amber' : 'teal'}>{scoreClass} · {prediction.prediction_label}</Badge>} />
+      <CardHeader title="Assessment summary" description="A plain-language reading of the saved model’s response." action={<div className="prediction-result-actions">{onDownloadReport && <Button type="button" variant="secondary" disabled={reportPending} onClick={onDownloadReport}><Download size={14} />{reportPending ? 'Preparing PDF…' : 'Download PDF'}</Button>}<Badge tone={prediction.prediction === 1 ? 'amber' : 'teal'}>{scoreClass} · {prediction.prediction_label}</Badge></div>} />
       <div className="result-metric-grid">
         <div><span>Estimated model score <em>(uncalibrated)</em></span><strong>{percent(prediction.estimated_probability)}</strong></div>
         <div><span>Saved decision threshold</span><strong>{percent(prediction.decision_threshold)}</strong><small className="result-exact-value">Exact saved value: {prediction.decision_threshold.toPrecision(17)}</small></div>

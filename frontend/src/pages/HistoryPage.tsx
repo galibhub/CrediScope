@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Clock3, Eye, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { Clock3, Download, Eye, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, IntegrationPending, LoadingState } from '../components/ui/States'
 import { Badge, Card, CardHeader } from '../components/ui/Surface'
@@ -14,6 +14,7 @@ import {
   type PredictionHistorySummary,
 } from '../lib/api'
 import { notifyPredictionHistoryChanged } from '../lib/historyEvents'
+import { downloadAssessmentPdf } from '../lib/assessmentReport'
 
 type View = 'all' | 'individual' | 'batch'
 const formatProbability = (value: number) => `${(value * 100).toFixed(2)}%`
@@ -88,6 +89,8 @@ export function HistoryPage() {
   const [batchDetailError, setBatchDetailError] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [reportPending, setReportPending] = useState(false)
+  const [reportError, setReportError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -240,6 +243,33 @@ export function HistoryPage() {
   const formatRowName = (item: PredictionHistorySummary) =>
     item.original_row_number !== null ? `CSV row ${item.original_row_number}` : `Prediction ${item.id}`
 
+  const exportSelectedReport = async () => {
+    if (!selected) return
+    setReportPending(true)
+    setReportError('')
+    try {
+      await downloadAssessmentPdf({
+        input: selected.input_snapshot,
+        prediction: {
+          prediction: selected.predicted_class,
+          prediction_label: selected.prediction_label,
+          estimated_probability: selected.estimated_probability,
+          decision_threshold: selected.decision_threshold,
+          prediction_period: selected.prediction_period,
+          calibration_status: selected.calibration_status,
+          model_version: selected.model_version,
+        },
+        explanation: selected.individual_shap,
+        reference: selected.id,
+        resultReceivedAt: new Date(selected.created_at),
+      })
+    } catch (downloadError) {
+      setReportError(downloadError instanceof Error ? downloadError.message : 'The assessment report could not be generated.')
+    } finally {
+      setReportPending(false)
+    }
+  }
+
   return (
     <div className="page-stack">
       <PageHeading eyebrow="SAVED RECORDS" title="Prediction history" description="Review real individual predictions and grouped batch assessments saved in MongoDB." aside={<Button type="button" variant="secondary" onClick={refresh} disabled={loading}><RefreshCw size={14} />Refresh</Button>} />
@@ -343,7 +373,8 @@ export function HistoryPage() {
       {detailError && <ErrorState title="Record details unavailable" description={detailError} />}
       {selected && (
         <Card className="record-detail" aria-live="polite">
-          <CardHeader title="Prediction record details" description={`Record ${selected.id}${selected.batch_id ? ` · Batch ${selected.batch_id} · CSV row ${selected.original_row_number ?? 'not recorded'}` : ''}`} action={<Badge>{new Date(selected.created_at).toLocaleString()}</Badge>} />
+          <CardHeader title="Prediction record details" description={`Record ${selected.id}${selected.batch_id ? ` · Batch ${selected.batch_id} · CSV row ${selected.original_row_number ?? 'not recorded'}` : ''}`} action={<div className="prediction-result-actions"><Button type="button" variant="secondary" disabled={reportPending} onClick={() => void exportSelectedReport()}><Download size={14} />{reportPending ? 'Preparing PDF…' : 'Download PDF'}</Button><Badge>{new Date(selected.created_at).toLocaleString()}</Badge></div>} />
+          {reportError && <ErrorState title="PDF report unavailable" description={reportError} />}
           <div className="detail-grid">
             <div><span>Predicted class</span><strong>{selected.predicted_class} · {selected.prediction_label}</strong></div>
             <div><span>Model score (uncalibrated)</span><strong>{formatProbability(selected.estimated_probability)}</strong></div>
