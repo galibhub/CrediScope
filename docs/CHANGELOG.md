@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-04 — Final UI/UX implementation
+- Refined contrast and type hierarchy, reduced persistent prototype/status wording, added first-use overview guidance, improved batch repair directions and history filter visibility, and moved intermediate-width workspace navigation to the accessible drawer.
+- Landing CTAs now distinguish Open Workspace from Explore a Synthetic Example. System Information remains the detailed operational status destination; no API/model/data behavior changed.
+- Verified 50 route/viewport combinations across five widths and ten routes at 720px; no document overflow. Keyboard focus, drawer navigation, browser history, form labels, screen-reader chart naming, and console/network state were checked. Frontend typecheck, lint, 55 tests and production build passed.
+- Full report and visual comparison: `reports/qa/FINAL_UI_UX_IMPLEMENTATION_REPORT.md`. Screenshots: `reports/qa/ui-ux-final/`.
+
+## 2026-12-04 — Website design/UX audit (documentation only)
+- Added `reports/qa/WEBSITE_DESIGN_UX_AUDIT.md` with page inventory, product/design scorecard, measured contrast pairs, content classification, prioritized findings and future roadmap.
+- Verified ten routes at five browser widths, landing HTTP 200 and healthy live `/health`. No application code, environment, model, API, or database content changed.
+
+## 2026-12-04 — Plain-language predicted-class wording
+- Replaced technical response labels in result surfaces with exact class-dependent titles and descriptions. Central mapping is used by new/demo assessment, history, overview recent activity, PDF, batch table/CSV, and scenario comparison.
+- Actual score remains visible; class selection and threshold remain unchanged. Frontend **55 tests across 14 files**, typecheck and lint passed.
+
+## 2026-12-04 — Human-friendly prediction explanation
+- Reframed individual and historical SHAP around a simple plain-language summary, verified input values/meanings, explicit push-up/push-down directions, and a collapsible full technical view with raw class-1 log-odds and additivity residual.
+- Shared summary generation across new assessments, saved history, scenario comparison and PDF; unknown engineered factors are explicitly unverified. No business risk bands or causal wording added.
+- Frontend typecheck/lint/build passed; **53 tests across 13 files passed**. Model, API, database and stored records unchanged.
+
 ## 2026-12-03 — Correct Home navigation in active local app
 - Found that port 5173 served the duplicate `/Users/galib/Downloads/CrediScope-main` checkout. Replaced it with the current repository's Vite server on port 5173.
 - Moved visible Home navigation above the Workspace group, added a home icon and accessible label, and retained the logo link to `/`. Home and Overview remain separate routes.

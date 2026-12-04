@@ -1,5 +1,31 @@
 # Project Status
 
+## Final UI/UX improvement — complete (2026-12-04)
+- Implemented the actionable findings from `reports/qa/WEBSITE_DESIGN_UX_AUDIT.md`: higher contrast shared text tokens and component labels, tabular numerals, clearer first-use and rejected-row guidance, more focused public CTAs, simpler persistent product copy, keyboard-scrollable data tables, and drawer navigation at widths through 1120px.
+- Kept detailed operational health on System Information. Overview continues to separate saved prediction activity from offline evaluation, and shows real model configuration. Existing consent, validation, prediction, history, analytics and explanation behavior remains backed by the existing APIs and data.
+- Browser verification used the running checkout on `127.0.0.1:5173` (`/Users/galib/Downloads/CrediScope/frontend`) and loopback API health was healthy. Ten routes at 1440, 1024, 768, 390 and 360 CSS pixels: 50 checks, no document overflow; ten routes at 720px (200%-zoom-equivalent layout width): no overflow. Browser console/network scan across ten routes found no errors.
+- Verified keyboard focus on the skip link, mobile Home opens and closes the drawer after navigation, browser back/forward, form labels, named buttons, history table region, chart accessible label, and screenshot captures. A full screen-reader/automated axe review and native browser zoom control were unavailable; see report for limits.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm test -- --run` (**55 passed across 14 files**), and `npm run build` all passed. No backend code changed, so backend tests were not rerun. No model, API contract, database record, or artifact was changed; no commit, push, or deployment.
+- Evidence and file inventory: `reports/qa/FINAL_UI_UX_IMPLEMENTATION_REPORT.md`; current screenshots: `reports/qa/ui-ux-final/`.
+- Next action: review the final implementation report and its screenshot comparison.
+
+## Website design and UX audit — complete (2026-12-04)
+- Completed the requested audit-only review and wrote `reports/qa/WEBSITE_DESIGN_UX_AUDIT.md`. No application code, styling, dependencies, configuration, model, API, or database was changed.
+- Read-only browser check: 10 public/workspace routes at 1440, 1024, 768, 390 and 360 CSS pixels (50 combinations); all page headings rendered and no document horizontal overflow was found. `/` returned HTTP 200; `/health` reported API/model/SHAP/MongoDB healthy.
+- Measured selected declared text-color contrast pairs; report records ratios, passes/failures, findings, scorecard, content classification, proposed token palette, page plan, prioritized roadmap and limitations.
+- Worktree contained 20 already modified/untracked paths before audit; all preserved. No prediction calls or MongoDB reads/writes beyond the health ping were made.
+
+## User-friendly prediction labels — complete (2026-12-04)
+- Centralized exact positive/negative presentation by actual predicted class. Applied consistently to individual/demo results, history details/list, overview recent records, PDF reports, batch results/CSV exports, and both baseline/hypothetical scenario cards. Probability remains visible.
+- No model, threshold, prediction calculation, API schema/response, SHAP calculation, or database content changed.
+- Verification: full frontend suite **55 passed across 14 files**; typecheck and lint passed. Positive and negative exact text has formatter tests; actual class-specific rendering is covered in workflow/component tests.
+
+## Human-friendly prediction explanation refinement — complete (2026-12-04)
+- Prior inspection confirmed class-1 (serious delinquency) extraction and positive-class raw log-odds SHAP in `backend/app/services/explainer.py`; the API independently verifies the prediction class/score, and returns base value, raw margin, additive total, and 15 factors. Existing metadata already mapped all API and derived features to submitted values without exposing imputed values.
+- Refined single and historical SHAP into a plain-language “Why did the model make this prediction?” view. Simple view summarizes the strongest returned features, shows direction, actual/missing/derived input values and documented feature meanings; full technical evidence remains expandable. Added explicit class-1/output-scale wording and the additive residual for researchers, plus “How to read this result.”
+- Reused the centralized summary in scenario comparison, history detail and PDF output. Unknown transformed features are called out as not verified; no business risk bands, causes or probability-point SHAP interpretations were added. Batch endpoint does not return individual SHAP, so batch rows remain prediction-only.
+- Verification: frontend typecheck/lint/build passed; **53 tests across 13 files passed**. Tests cover mapping, missing values, direction, rankings and safe summaries. No backend/API, MongoDB, model, threshold, SHAP artifact or metric changes.
+
 ## Live Home navigation correction — complete (2026-12-03)
 - Investigated the reported running app instead of relying on the prior report. Port 5173 was served by Vite rooted at the separate `/Users/galib/Downloads/CrediScope-main/frontend` checkout, which explains why the changed navigation in this repository was absent. Replaced that stale/different-checkout process with this repository's Vite server on 127.0.0.1:5173; verified its process working directory.
 - Moved the Home link above the Workspace navigation group, gave it a home icon and accessible name, and retained the entire CrediScope branding area as a React Router link to `/`. Overview remains `/workspace`.

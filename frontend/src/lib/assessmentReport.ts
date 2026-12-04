@@ -1,4 +1,6 @@
 import { borrowerFeatureDefinitions } from '../data/borrowerFeatures'
+import { buildPlainLanguageSummary } from './explanation'
+import { predictionPresentation } from './predictionPresentation'
 import type { BorrowerInput, ExplanationResponse, PredictionResponse, ShapFactor } from './api'
 
 export type AssessmentReportData = {
@@ -84,7 +86,7 @@ export async function buildAssessmentPdf(report: AssessmentReportData) {
   doc.setTextColor(23, 42, 41)
   doc.text('Individual Assessment Report', margin, y)
   y += 8
-  write('Academic research prototype · estimates are not lending, approval, or rejection decisions.', { size: 9, color: [103, 85, 47], gap: 4 })
+  write('Research estimate only · not a lending decision.', { size: 9, color: [103, 85, 47], gap: 4 })
 
   section('Assessment reference')
   write(`Reference: ${report.reference}`)
@@ -92,7 +94,8 @@ export async function buildAssessmentPdf(report: AssessmentReportData) {
 
   section('Model result')
   write(`Estimated delinquency score: ${formatPercent(report.prediction.estimated_probability)} (${report.prediction.calibration_status.toLowerCase()})`, { size: 11, bold: true })
-  write(`Classification: Class ${report.prediction.prediction} · ${report.prediction.prediction_label}`)
+  write(predictionPresentation(report.prediction.prediction).title, { size: 11, bold: true })
+  write(predictionPresentation(report.prediction.prediction).description)
   write(`Applied decision threshold: ${formatPercent(report.prediction.decision_threshold)} · exact value ${report.prediction.decision_threshold.toPrecision(17)}`)
   write(`Target horizon: ${report.prediction.prediction_period}`)
   write(`Model: XGBoost · version ${report.prediction.model_version}`)
@@ -113,6 +116,7 @@ export async function buildAssessmentPdf(report: AssessmentReportData) {
     write('A matching individual SHAP explanation is not available for this report. No global explanation has been substituted.')
   } else {
     write(`Scale: ${explanation.explanation_scale}. Contributions describe this model response; they are not probability-point changes or causal effects.`)
+    if (report.input) write(buildPlainLanguageSummary(explanation.all_factors, report.input).text)
     const sortedFactors: ShapFactor[] = [...explanation.all_factors].sort((left, right) => Math.abs(right.shap_value) - Math.abs(left.shap_value))
     write('Factors increasing raw model output:', { bold: true, size: 9, gap: 1 })
     const positive = sortedFactors.filter((factor) => factor.direction === 'increases_default_score')
@@ -130,7 +134,7 @@ export async function buildAssessmentPdf(report: AssessmentReportData) {
   }
 
   section('Important limitations')
-  write('CrediScope is an academic research and educational prototype. This score is uncalibrated, reflects model behavior on supplied inputs, and is not a guaranteed real-world outcome or lending decision.')
+  write('This score is uncalibrated, reflects model behavior on supplied inputs, and is not a guaranteed real-world outcome or lending decision.')
   write('SHAP values describe contributions to raw model output, not causes. Correlated features can have overlapping contributions. Offline evaluation metrics do not describe this individual result.')
   write(`Report generated from the actual API response at ${new Date().toLocaleString()}.` , { size: 7.5, color: [111, 127, 117], gap: 0 })
 
@@ -142,7 +146,7 @@ export async function buildAssessmentPdf(report: AssessmentReportData) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
     doc.setTextColor(111, 127, 117)
-    doc.text('CrediScope · Academic research prototype · Not for lending decisions', margin, 289)
+    doc.text('CrediScope · Research estimate only · Not a lending decision', margin, 289)
     doc.text(`${page} / ${pageCount}`, pageWidth - margin, 289, { align: 'right' })
   }
   return doc

@@ -55,17 +55,20 @@ export function SystemPage() {
         <Card>
           <CardHeader title="Model configuration" description="Values returned by `/model-info`; exported artifacts are the fallback reference." action={<Badge tone={info ? 'teal' : 'neutral'}>{info ? 'API response' : 'Artifact reference'}</Badge>} />
           <div className="reference-list system-reference-list">{modelDetails.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-          {info && <p className="system-model-notice">{info.notice}</p>}
+          {info && <p className="system-model-notice">Probability output is uncalibrated; this research estimate is not a lending decision.</p>}
         </Card>
       </div>
 
       <Card>
-        <CardHeader title="Application environment" description="Frontend runtime configuration. Credentials and environment secrets are never displayed." />
-        <div className="reference-list system-reference-list">
-          <div><span>Build mode</span><strong>{import.meta.env.MODE}</strong></div>
-          <div><span>Frontend API origin</span><strong>{apiOrigin}</strong></div>
-          <div><span>Database connection state</span><strong>{platform.health?.mongodb_status ?? 'Not yet reported by API'}</strong></div>
-        </div>
+        <CardHeader title="Technical configuration" description="Optional local support details. Credentials and environment secrets are never displayed." />
+        <details className="system-advanced-details">
+          <summary>Show runtime configuration</summary>
+          <div className="reference-list system-reference-list">
+            <div><span>Build mode</span><strong>{import.meta.env.MODE}</strong></div>
+            <div><span>Frontend API origin</span><strong>{apiOrigin}</strong></div>
+            <div><span>Database connection state</span><strong>{platform.health?.mongodb_status ?? 'Not yet reported by API'}</strong></div>
+          </div>
+        </details>
       </Card>
 
       <Card>

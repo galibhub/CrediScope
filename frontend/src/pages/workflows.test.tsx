@@ -120,7 +120,7 @@ describe('assessment workflow', () => {
     await user.click(saveShap)
 
     await user.click(screen.getByRole('button', { name: /Run assessment/i }))
-    await screen.findByText('Assessment summary')
+    await screen.findByText('Predicted: Serious Delinquency')
     expect(predictMock).toHaveBeenCalledWith({
       credit_usage: 0.42, age: null, late_30_59_count: 2, debt_burden: 0.28,
       monthly_income: null, active_credit_accounts: 5, late_90_plus_count: null,
@@ -152,6 +152,7 @@ describe('batch workflow', () => {
   it('rejects empty and over-limit uploads before parsing or submitting', async () => {
     const user = userEvent.setup()
     render(<BatchAssessmentPage />)
+    expect(screen.getByText('Batch service')).toBeInTheDocument()
     const filePicker = screen.getByLabelText('Choose CSV file')
     await user.upload(filePicker, new File([], 'empty.csv', { type: 'text/csv' }))
     expect(await screen.findByText('The selected CSV file is empty.')).toBeInTheDocument()
@@ -180,7 +181,7 @@ describe('batch workflow', () => {
       monthly_income: null, active_credit_accounts: 5, late_90_plus_count: null,
       property_loans: 1, late_60_89_count: null, dependents: null,
     }], { persist: false, saveInputSnapshot: false, saveShapExplanation: false, originalRowNumbers: [2], submittedRows: 2, invalidRows: 1 })
-    expect(screen.getByText('Serious Delinquency Predicted')).toBeInTheDocument()
+    expect(screen.getByText('Predicted: Serious Delinquency')).toBeInTheDocument()
     expect(screen.getByText(/Rejected · credit_usage/)).toBeInTheDocument()
   })
 
@@ -370,7 +371,7 @@ describe('prediction history states', () => {
     await user.click(screen.getByRole('button', { name: `View batch ${batchId}` }))
     await screen.findByRole('button', { name: `View assessment ${batchRecord.id} from CSV row 4` })
     await user.click(screen.getByRole('button', { name: `View assessment ${batchRecord.id} from CSV row 4` }))
-    expect(await screen.findByText('Saved individual SHAP explanation')).toBeInTheDocument()
+    expect(await screen.findByText('Why did the model make this prediction?')).toBeInTheDocument()
     expect(screen.getByText('Factors increasing the score')).toBeInTheDocument()
     expect(screen.getByText('Factors decreasing the score')).toBeInTheDocument()
     expect(screen.getByText('Top five contributing features')).toBeInTheDocument()

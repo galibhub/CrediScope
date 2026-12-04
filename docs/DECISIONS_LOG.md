@@ -1,5 +1,20 @@
 # Decisions Log
 
+## 2026-12-04 — Final website polish
+- **Use the audit's contrast palette across text-bearing components:** keep locally bundled Inter and set secondary text to `#52645D`, primary text/actions to `#172A29` / `#138560`, and tabular numerals for aligned values. Representative text pairs were measured against their actual surfaces; do not infer conformance from token values alone.
+- **Keep health details in System Information:** remove generic persistent API status and the Overview health list, retain contextual operation errors, and show the model configuration and link on Overview. This preserves truthful health reporting without repeating it in every workspace screen.
+- **Give no-history users a real next step:** show New Assessment and Batch Assessment only when the selected statistics period contains zero saved predictions; do not synthesize activity.
+- **Use the mobile drawer before the desktop layout becomes cramped:** breakpoint is 1120px; Home stays above the Workspace group and each navigation link closes the drawer.
+- **Preserve the saved backend/model contract:** all changes are frontend presentation, accessibility, and documentation. MongoDB records, API contracts, XGBoost/SHAP artifacts, feature order, threshold, and evaluation values remain untouched.
+- **Treat 720 CSS px as a zoom-layout proxy, not a native zoom test:** browser zoom settings were unavailable in the headless CDP path. Report that distinction explicitly and retain follow-up manual zoom/screen-reader review.
+
+## 2026-12-04 — Plain-language explanation over raw attribution first
+- Keep default SHAP presentation focused on the top three verified contributors per direction; preserve all 15 raw factor values, base value, raw output, output scale and additivity residual behind a native disclosure.
+- Derive concise summaries from absolute-ranked actual SHAP factors and centralized feature metadata. Show only original submitted values or deterministically documented derived values; show “not provided” for nulls and flag unverified transformed features.
+- Reuse the summary utility in immediate result, historical detail, scenario comparison and PDF. Historical explanation remains available only from that record’s saved SHAP; no recomputation or global explanation substitute.
+- Backend extraction was inspected: class index 1 is explained; signed SHAP directions target serious delinquency on raw model/log-odds output. No contributions are transformed to probability points.
+- Verification: 53 frontend tests passed; typecheck, lint and production build passed. Immutable model and saved history remain unchanged.
+
 ## 2026-12-03 — Final workflow, reporting, and local verification
 - **Route the brand and Home affordance to `/`:** The shell is shared with the workspace, so returning Home must leave `/workspace/...`; Overview remains a distinct workspace destination. Mobile drawer dismissal restores focus and Escape closes it.
 - **Generate assessment PDFs from available response evidence:** Use the received prediction and only matching, saved/returned individual SHAP; do not recompute or substitute global SHAP. Historical reports explicitly say when input snapshots or SHAP were not retained. PDF generation stays client-side.

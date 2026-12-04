@@ -3,6 +3,8 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, GitCompareArrows } from 'luci
 import { borrowerFeatureDefinitions } from '../../data/borrowerFeatures'
 import { api, type BorrowerInput, type ExplanationResponse, type PredictionResponse, type ShapFactor } from '../../lib/api'
 import { validateBorrowerValues, type BorrowerErrors, type BorrowerValues } from '../../lib/validation'
+import { buildPlainLanguageSummary } from '../../lib/explanation'
+import { predictionPresentation } from '../../lib/predictionPresentation'
 import { Field } from '../ui/Field'
 import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Surface'
@@ -20,10 +22,10 @@ const matchesPrediction = (prediction: PredictionResponse, explanation: Explanat
   && prediction.decision_threshold === explanation.decision_threshold
   && prediction.prediction_period === explanation.prediction_period
 
-function FactorList({ factors }: { factors: ShapFactor[] }) {
+function FactorList({ factors, input }: { factors: ShapFactor[]; input: BorrowerInput }) {
   if (factors.length === 0) return <p className="scenario-muted">No individual SHAP factors were returned.</p>
-  return <ul className="scenario-factor-list">{[...factors].sort((a, b) => Math.abs(b.shap_value) - Math.abs(a.shap_value)).slice(0, 5).map((factor) => (
-    <li key={factor.feature}><span>{factor.feature_label}</span><Badge tone={factor.shap_value > 0 ? 'amber' : 'teal'}>{factor.shap_value > 0 ? <><ArrowUpRight size={12} />Score up</> : factor.shap_value < 0 ? <><ArrowDownRight size={12} />Score down</> : 'Neutral'}</Badge><strong>{factor.shap_value > 0 ? '+' : ''}{factor.shap_value.toFixed(5)}</strong></li>
+  return <ul className="scenario-factor-list">{buildPlainLanguageSummary(factors, input).strongest.map(({ factor, descriptor }) => (
+    <li key={factor.feature}><span>{descriptor.label}<small>{descriptor.valueLabel}</small></span><Badge tone={factor.shap_value > 0 ? 'amber' : 'teal'}>{factor.shap_value > 0 ? <><ArrowUpRight size={12} />Pushes higher</> : factor.shap_value < 0 ? <><ArrowDownRight size={12} />Pushes lower</> : 'Neutral'}</Badge></li>
   ))}</ul>
 }
 
@@ -99,8 +101,8 @@ export function ScenarioComparison({ baselineInput, baselinePrediction, baseline
       {result && <div className="scenario-results" aria-live="polite">
         <div className="scenario-delta"><span>Score difference</span><strong>{signedPercentagePoints(delta)}</strong><small>Hypothetical score minus baseline score; not a causal effect.</small></div>
         <div className="scenario-result-grid">
-          <section><div className="scenario-result-heading"><h3>Baseline</h3><Badge tone={baselinePrediction.prediction === 1 ? 'amber' : 'teal'}>Class {baselinePrediction.prediction}</Badge></div><strong className="scenario-score">{percent(baselinePrediction.estimated_probability)}</strong><span className="scenario-class-label">{baselinePrediction.prediction_label}</span><h4>Top SHAP contributions</h4>{baseExplanation ? <FactorList factors={baseExplanation.all_factors} /> : <p className="scenario-muted">Baseline individual SHAP is unavailable or did not match its prediction.</p>}</section>
-          <section><div className="scenario-result-heading"><h3>Hypothetical scenario</h3><Badge tone={result.prediction.prediction === 1 ? 'amber' : 'teal'}>Class {result.prediction.prediction}</Badge></div><strong className="scenario-score">{percent(result.prediction.estimated_probability)}</strong><span className="scenario-class-label">{result.prediction.prediction_label}</span><h4>Top SHAP contributions</h4>{result.explanation ? <><FactorList factors={result.explanation.all_factors} /><p className="scenario-correlation-note">{result.explanation.correlation_note}</p></> : <p className="scenario-muted">The second prediction completed, but its matching individual explanation is unavailable.</p>}</section>
+          <section><div className="scenario-result-heading"><h3>Baseline</h3><Badge tone={baselinePrediction.prediction === 1 ? 'amber' : 'teal'}>Class {baselinePrediction.prediction}</Badge></div><strong className="scenario-score">{percent(baselinePrediction.estimated_probability)}</strong><strong>{predictionPresentation(baselinePrediction.prediction).title}</strong><p>{predictionPresentation(baselinePrediction.prediction).description}</p><h4>Why this score?</h4>{baseExplanation ? <FactorList factors={baseExplanation.all_factors} input={baselineInput} /> : <p className="scenario-muted">Baseline individual SHAP is unavailable or did not match its prediction.</p>}</section>
+          <section><div className="scenario-result-heading"><h3>Hypothetical scenario</h3><Badge tone={result.prediction.prediction === 1 ? 'amber' : 'teal'}>Class {result.prediction.prediction}</Badge></div><strong className="scenario-score">{percent(result.prediction.estimated_probability)}</strong><strong>{predictionPresentation(result.prediction.prediction).title}</strong><p>{predictionPresentation(result.prediction.prediction).description}</p><h4>Why this score?</h4>{result.explanation ? <><FactorList factors={result.explanation.all_factors} input={result.input} /><p className="scenario-correlation-note">{result.explanation.correlation_note}</p></> : <p className="scenario-muted">The second prediction completed, but its matching individual explanation is unavailable.</p>}</section>
         </div>
         <section className="scenario-changed"><h3>Inputs changed from baseline</h3>{changedFeatures.length ? <ul>{changedFeatures.map(({ id, label }) => <li key={id}><span>{label}</span><strong>{baselineInput[id] ?? 'Unknown'} → {result.input[id] ?? 'Unknown'}</strong></li>)}</ul> : <p>No input values changed; both requests used the same inputs.</p>}</section>
         <p className="scenario-disclaimer">Both results use the actual XGBoost model and fixed threshold ({baselinePrediction.decision_threshold.toPrecision(8)}). Scores are uncalibrated; comparisons are hypothetical and must not be interpreted as causal or lending outcomes.</p>

@@ -79,7 +79,7 @@ export function InsightsPage() {
           </div>
         </Card>
       </div>
-      <p className="academic-note">Academic research prototype · Estimates serious delinquency within two years · Not a lending approval or rejection system.</p>
+      <p className="academic-note">Offline model evaluation · Research estimates only, not lending decisions.</p>
     </div>
   )
 }

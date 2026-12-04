@@ -28,7 +28,7 @@ describe('batch CSV contract', () => {
       },
     }])
     expect(csv.split('\r\n')[0]).toMatch(/^source_row,credit_usage,/)
-    expect(csv.split('\r\n')[1]).toMatch(/^2,0\.4,.*Serious delinquency predicted/)
+    expect(csv.split('\r\n')[1]).toMatch(/^2,0\.4,.*Predicted: Serious Delinquency/)
   })
 
   it('exports every successful batch result in source order', () => {

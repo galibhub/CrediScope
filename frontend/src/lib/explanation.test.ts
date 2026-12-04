@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BorrowerInput, PredictionResponse, ShapFactor } from './api'
-import { FEATURE_DICTIONARY, comparePredictionToThreshold, describeShapFeature, hasIndividualShapExplanation, rankTopShapFactors, splitShapFactors } from './explanation'
+import { FEATURE_DICTIONARY, buildPlainLanguageSummary, comparePredictionToThreshold, describeShapFeature, hasIndividualShapExplanation, rankTopShapFactors, splitShapFactors } from './explanation'
 
 const input: BorrowerInput = {
   credit_usage: 0.42, age: null, late_30_59_count: 2, debt_burden: 0.28,
@@ -78,5 +78,20 @@ describe('individual explanation mapping and interpretation', () => {
     expect(splitShapFactors(factors).decreasing).toEqual([factors[1]])
     expect(rankTopShapFactors(factors, 2)).toEqual([factors[1], factors[0]])
     expect(hasIndividualShapExplanation({ all_factors: [] })).toBe(false)
+  })
+
+  it('builds a cautious summary from the strongest returned factors and verified input meanings', () => {
+    const factors = [
+      factor('other__credit_usage', 0.2, 'increases_default_score'),
+      factor('payment__late_30_59_count', -0.7, 'decreases_default_score'),
+      factor('other__age', 0.01, 'no_material_change'),
+      factor('unknown__encoded_feature', 0.005, 'increases_default_score'),
+    ]
+    const summary = buildPlainLanguageSummary(factors, input, 2)
+    expect(summary.strongest.map(({ descriptor }) => descriptor.label)).toEqual(['30–59 Day Delays', 'Credit Utilization'])
+    expect(summary.increasing).toHaveLength(1)
+    expect(summary.decreasing).toHaveLength(1)
+    expect(summary.text).toContain('do not establish causes')
+    expect(describeShapFeature(factors[3], input).meaning).toContain('not verified')
   })
 })

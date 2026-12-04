@@ -1,4 +1,5 @@
 import type { BorrowerInput } from './api'
+import { predictionPresentation } from './predictionPresentation'
 import { borrowerFields, emptyBorrowerValues, validateBorrowerValues, type BorrowerErrors, type BorrowerValues } from './validation'
 
 const requiredCsvFields = ['credit_usage', 'debt_burden', 'active_credit_accounts', 'property_loans']
@@ -113,7 +114,7 @@ export function buildRejectedRowsCsv(parsed: ParsedBatchCsv): string {
 }
 
 export function buildResultsCsv(rows: Array<{ rowNumber: number; input: BorrowerInput; prediction: {
-  prediction: number
+  prediction: 0 | 1
   prediction_label: string
   estimated_probability: number
   decision_threshold: number
@@ -131,7 +132,7 @@ export function buildResultsCsv(rows: Array<{ rowNumber: number; input: Borrower
   return [headers.join(','), ...rows.map(({ rowNumber, input, prediction }) => [
     rowNumber,
     ...borrowerFields.map((field) => input[field]), prediction.prediction,
-    prediction.prediction_label, prediction.estimated_probability,
+    predictionPresentation(prediction.prediction).title, prediction.estimated_probability,
     prediction.decision_threshold, prediction.prediction_period,
     prediction.calibration_status, prediction.model_version, prediction.persisted,
   ].map(escape).join(','))].join('\r\n')

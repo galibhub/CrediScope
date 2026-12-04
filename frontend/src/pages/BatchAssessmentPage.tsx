@@ -7,6 +7,7 @@ import { PageHeading } from '../components/ui/PageHeading'
 import { api, type PredictionResponse } from '../lib/api'
 import { notifyPredictionHistoryChanged } from '../lib/historyEvents'
 import { buildRejectedRowsCsv, buildResultsCsv, csvSample, csvTemplate, MAX_BATCH_ROWS, MAX_CSV_BYTES, parseBatchCsv, type CsvPredictionRow, type ParsedBatchCsv } from '../lib/csv'
+import { predictionPresentation } from '../lib/predictionPresentation'
 
 const columns = [
   'credit_usage', 'age', 'late_30_59_count', 'debt_burden', 'monthly_income',
@@ -121,7 +122,7 @@ export function BatchAssessmentPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading eyebrow="FILE WORKFLOW" title="Batch assessment" description="Upload a CSV to validate and assess up to 500 records with the saved model." aside={<Badge tone="teal">FastAPI batch endpoint</Badge>} />
+      <PageHeading eyebrow="FILE WORKFLOW" title="Batch assessment" description="Upload a CSV to validate and assess up to 500 records with the saved model." aside={<Badge tone="teal">Batch service</Badge>} />
 
       <ol className="batch-workflow-steps" aria-label="Batch assessment progress">
         {[['Select file', 'Choose a CSV'], ['Validate rows', 'Review input quality'], ['Review results', 'Download actual output']].map(([label, detail], index) => <li key={label} className={batchStage >= index + 1 ? 'batch-step-active' : ''} aria-current={batchStage === index + 1 ? 'step' : undefined}><span>{batchStage > index + 1 ? '✓' : `0${index + 1}`}</span><div><strong>{label}</strong><small>{detail}</small></div></li>)}
@@ -189,7 +190,7 @@ export function BatchAssessmentPage() {
       {parsed && parsed.rows.length > 0 && (
         <Card>
           <CardHeader title="Row results" description="Invalid inputs are reported by CSV row. Valid records show actual API output after assessment." action={<div className="batch-export-actions">{rejectedCount > 0 && <Button variant="secondary" type="button" onClick={() => downloadText('crediscope-rejected-rows.csv', buildRejectedRowsCsv(parsed))}><Download size={14} />Rejected rows CSV ({rejectedCount})</Button>}{completed.length > 0 && <Button variant="secondary" type="button" onClick={downloadResults}><Download size={14} />Download results CSV</Button>}</div>} />
-          <div className="table-scroll batch-table-scroll">
+          <div className="table-scroll batch-table-scroll" role="region" aria-label="Batch assessment results table. Scroll horizontally to view all columns." tabIndex={0}>
             <table className="data-table batch-table">
               <caption className="sr-only">CSV input validation and actual batch prediction results by source row.</caption>
               <thead><tr><th scope="col">CSV row</th><th scope="col">Credit utilization</th><th scope="col">Debt burden</th><th scope="col">Status</th><th scope="col">Prediction</th><th scope="col">Estimated probability</th></tr></thead>
@@ -202,13 +203,13 @@ export function BatchAssessmentPage() {
                   <td>{row.values.credit_usage || '—'}</td>
                   <td>{row.values.debt_burden || '—'}</td>
                   <td>{rejectionReasons.length ? <span className="validation-bad" title={rejectionReasons.join(' ')}><AlertCircle size={13} />Rejected · {rejectionReasons.join(' ')}</span> : result ? <span className="validation-good"><CheckCircle2 size={13} />Completed</span> : <span className="validation-neutral">Validated</span>}</td>
-                  <td>{result ? result.prediction_label : '—'}</td>
+                  <td>{result ? <><strong>{predictionPresentation(result.prediction).title}</strong><small className="batch-prediction-description">{predictionPresentation(result.prediction).description}</small><span className="sr-only">Estimated probability {(result.estimated_probability * 100).toFixed(2)}%</span></> : '—'}</td>
                   <td>{result ? `${(result.estimated_probability * 100).toFixed(2)}%` : '—'}</td>
                 </tr>
               })}</tbody>
             </table>
           </div>
-          {invalidRows.length > 0 && <p className="table-help">Invalid rows remain visible and were not submitted. Fix them in the source CSV to include them in a later run.</p>}
+          {invalidRows.length > 0 && <div className="batch-repair-next-step"><strong>Next: repair and retry rejected rows</strong><p>Download the rejected-row report for row numbers and reasons, correct the source CSV, then upload it again. Rejected rows were not sent to the model.</p></div>}
         </Card>
       )}
 

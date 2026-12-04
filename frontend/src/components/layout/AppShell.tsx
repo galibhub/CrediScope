@@ -5,7 +5,6 @@ import {
   Menu, Network, ShieldCheck, X,
 } from 'lucide-react'
 import { PlatformDataProvider } from '../../hooks/PlatformDataProvider'
-import { usePlatformData } from '../../hooks/usePlatformData'
 
 const navItems = [
   { to: '/workspace', label: 'Overview', icon: Gauge },
@@ -69,11 +68,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="sidebar-spacer" />
       <div className="sidebar-note">
         <ShieldCheck size={16} aria-hidden="true" />
-        <p>Academic research prototype. Estimates are not lending decisions.</p>
+        <p>Research estimate only. Not a lending decision.</p>
       </div>
       <div className="sidebar-footer">
         <span className="sidebar-footer-mark" aria-hidden="true" />
-        <div className="sidebar-footer-copy"><strong>CrediScope</strong><span>Local research workspace</span></div>
+        <div className="sidebar-footer-copy"><strong>CrediScope</strong><span>CrediScope workspace</span></div>
       </div>
       <span className="sr-only" aria-live="polite">Current section: {titles[location.pathname]?.title ?? 'Overview'}</span>
     </aside>
@@ -85,15 +84,6 @@ function AppShellLayout() {
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
-  const platform = usePlatformData()
-  const apiLabel = platform.loading
-    ? 'Checking API'
-    : platform.apiReachable
-      ? 'API connected'
-      : platform.apiReachable === false
-        ? 'API unavailable'
-        : 'API status unknown'
-
   const closeMenu = useCallback(() => {
     setMenuOpen(false)
     requestAnimationFrame(() => menuButtonRef.current?.focus())
@@ -130,16 +120,13 @@ function AppShellLayout() {
           <button ref={menuButtonRef} className="button button-ghost mobile-menu-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-mobile-navigation" type="button">
             <Menu size={20} />
           </button>
-          <div className="workspace-context" aria-hidden="true">LOCAL RESEARCH WORKSPACE <span>·</span> {titles[location.pathname]?.title ?? 'CrediScope'}</div>
-          <div className="topbar-meta">
-            <span className="integration-pill" role="status"><span className={`status-dot${platform.apiReachable ? ' status-dot-ready' : ' status-dot-muted'}`} />{apiLabel}</span>
-          </div>
+          <div className="workspace-context"><span>CrediScope</span><span aria-hidden="true">·</span> {titles[location.pathname]?.title ?? 'Workspace'}</div>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1}>
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>CrediScope · Academic research prototype</span>
+          <span>CrediScope workspace</span>
           <span>Uncalibrated estimates · Two-year horizon</span>
         </footer>
       </div>
