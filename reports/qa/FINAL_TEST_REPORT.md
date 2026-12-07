@@ -22,6 +22,8 @@ The frontend dev server also started on `127.0.0.1:5185` with `VITE_API_BASE_URL
 
 The two backend skips are explicitly URI-gated live MongoDB write/aggregation tests. They were not run because the current database target could not be confirmed as a dedicated test/staging database. The single warning is the existing Starlette/httpx TestClient deprecation warning.
 
+The full checks were repeated from the integrated `main` tree at `663bb7068c27efb90c451a7d578a2806ec3d9577`; a later report-only commit did not change application code.
+
 ## Local FastAPI smoke
 
 Started the actual application on `127.0.0.1:8010` with `MONGODB_URI` empty and model/SHAP artifacts loaded.

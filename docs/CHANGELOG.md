@@ -5,7 +5,7 @@
 - Separated process liveness from full readiness. `/health` and `/health/ready` now return 503 when MongoDB is unconfigured/unavailable; prediction and SHAP remain usable, while history correctly remains unavailable.
 - Verified backend **58 passed / 2 live-write skips**, frontend **58 passed across 15 files**, typecheck, lint, build, npm/pip dependency audits, and local synthetic API behavior. No live database writes or model/artifact changes.
 - Documented external Render hostname inconsistency and timeout, unresolved live MongoDB cause, branch history comparison, and deployment steps in `reports/qa/`.
-- Created tested integration merge `f91ce38` with both unrelated history tips as parents and the reviewed application tree. The isolated merged worktree passed the complete backend and frontend checks; a non-force push advanced `origin/main` to `d86dd3f`, verified by fetch and `git ls-remote`.
+- Created tested integration merge `f91ce38` with both unrelated history tips as parents and the reviewed application tree. The isolated merged worktree passed the complete backend and frontend checks; non-force pushes and fetch/`git ls-remote` verification updated `origin/main` through `663bb70` and a final report-only commit.
 - Fast-forwarded the original linked local `main` checkout after the push, preserving its pre-existing untracked development environment and helper script.
 
 ## 2026-12-04 — Final UI/UX implementation
