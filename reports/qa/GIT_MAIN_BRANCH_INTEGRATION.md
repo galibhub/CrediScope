@@ -30,4 +30,4 @@ The isolated merge worktree passed:
 - Frontend `npm ci`, typecheck, lint, **58 tests across 15 files**, production build, and `npm audit`: passed; zero reported vulnerabilities.
 - `git diff --check`: passed; worktree was clean after verification.
 
-The original linked `main` worktree's ignored `backend/.venv` and untracked `backend/run_local.sh` remain untouched. Remote push and post-push remote-ref verification are the final outstanding Git steps.
+Pushed `integration/main-verified` to `origin/main` without force. The push advanced `main` from `4d6d7d5faaa000997cc75476a3347d1e98f2a5bc` to `d86dd3f3f32adbd96f9c8369b36cad2f403eee38`; a subsequent fetch and `git ls-remote origin refs/heads/main` both confirmed that exact remote tip. The original linked `main` worktree's ignored `backend/.venv` and untracked `backend/run_local.sh` remain untouched; fast-forwarding that local worktree is the final local Git step.
