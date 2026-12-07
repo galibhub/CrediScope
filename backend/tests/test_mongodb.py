@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from pymongo.errors import PyMongoError
 import pytest
 
 from app.core.config import EXPECTED_THRESHOLD, Settings
@@ -49,6 +50,8 @@ class FakeCollection:
                 if not any(self._matches(doc, item) for item in value): return False
             elif isinstance(value, dict) and "$regex" in value:
                 if not re.search(value["$regex"], str(doc.get(key, "")), re.IGNORECASE): return False
+            elif isinstance(value, dict) and "$in" in value:
+                if doc.get(key) not in value["$in"]: return False
             elif isinstance(value, dict) and ("$gte" in value or "$lte" in value):
                 actual = doc.get(key)
                 if actual is None or ("$gte" in value and actual < value["$gte"]) or ("$lte" in value and actual > value["$lte"]): return False
@@ -247,6 +250,23 @@ def test_batch_history_groups_unique_rows_and_deletes_consistently(client):
     assert client.get("/predictions/stats?range=all").json()["total_predictions"] == 0
 
 
+def test_partial_batch_insert_is_rolled_back_when_mongodb_reports_write_failure(client):
+    manager = client.app.state.db_manager
+
+    class PartialFailureCollection(FakeCollection):
+        async def insert_many(self, docs, ordered=True):
+            await self.insert_one(docs[0])
+            raise PyMongoError("simulated bulk write failure")
+
+    manager.predictions = PartialFailureCollection()
+    response = client.post("/predict/batch?persist=true", json=[BORROWER, BORROWER])
+
+    assert response.status_code == 200
+    assert len(response.json()["results"]) == 2
+    assert all(item["persisted"] is False for item in response.json()["results"])
+    assert manager.predictions.docs == {}
+
+
 def test_each_persisted_batch_execution_gets_a_distinct_id(client):
     results = [
         client.post("/predict/batch?persist=true", json=[BORROWER]).json()
@@ -375,8 +395,13 @@ def test_prediction_stats_invalid_range_and_database_unavailable(client):
 def test_mongodb_unconfigured_keeps_inference_but_history_unavailable():
     app = create_app(Settings(model_dir=MODEL_DIR, shap_dir=SHAP_DIR))
     with TestClient(app) as client:
-        health = client.get("/health").json()
+        response = client.get("/health")
+        assert response.status_code == 503
+        health = response.json()
         assert health["mongodb_status"] == "not_configured"
+        assert health["status"] == "degraded"
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
         assert client.get("/predictions").status_code == 503
         assert client.get("/predictions/stats?range=all").status_code == 503
         assert client.post("/predict", json=BORROWER).status_code == 200

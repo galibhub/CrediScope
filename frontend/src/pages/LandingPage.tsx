@@ -51,10 +51,10 @@ export function LandingPage() {
             <h1>Understand Credit Risk Through <span>Explainable AI.</span></h1>
             <p className="public-hero-description">Explore machine-learning-based credit-risk assessment with transparent model scores, individual feature explanations and batch analysis.</p>
             <div className="public-hero-actions">
-              <Link className="public-button public-button-primary" to="/workspace">Explore Workspace <ArrowRight size={17} /></Link>
-              <Link className="public-button public-button-outline" to="/demo">Try Interactive Demo <ArrowUpRight size={17} /></Link>
+              <Link className="public-button public-button-primary" to="/workspace">Open Workspace <ArrowRight size={17} /></Link>
+              <Link className="public-button public-button-outline" to="/demo">Explore a Synthetic Example <ArrowUpRight size={17} /></Link>
             </div>
-            <p className="public-hero-note"><ShieldCheck size={17} /> Academic prototype · no automatic lending decisions</p>
+            <p className="public-hero-note"><ShieldCheck size={17} /> Research estimate only · not a lending decision</p>
           </div>
           <div className="public-hero-visual">
             <div className="hero-visual-heading"><span><Network size={16} /> Explainable workflow</span><span className="hero-visual-tag">Illustrative</span></div>
@@ -156,7 +156,7 @@ export function LandingPage() {
         <div className="public-container public-privacy-grid">
           <div>
             <PublicSectionHeading eyebrow="Privacy & responsible use" title="Consent is explicit. Research limits are visible." description="The full workspace requires separate choices for separate kinds of saved data. Each choice starts off." />
-            <p className="public-responsible-statement"><LockKeyhole size={18} /> CrediScope is an academic research and educational prototype—not an approved loan approval, rejection, or underwriting system.</p>
+            <p className="public-responsible-statement"><LockKeyhole size={18} /> CrediScope provides research estimates only. It does not approve or reject loans.</p>
           </div>
           <div className="public-consent-list">
             <article><span>01</span><div><h3>Prediction history</h3><p>Optional metadata about a prediction.</p></div></article>
@@ -181,7 +181,7 @@ export function LandingPage() {
       <section className="public-final-cta">
         <div className="public-container public-final-cta-inner">
           <div><p className="public-eyebrow">Explore responsibly</p><h2>See the model and its explanations for yourself.</h2><p>Try a synthetic profile or open the full research workspace.</p></div>
-          <div className="public-hero-actions"><Link className="public-button public-button-primary" to="/demo">Try the demo <ArrowRight size={17} /></Link><Link className="public-button public-button-outline" to="/workspace">Launch Workspace <ArrowUpRight size={17} /></Link></div>
+          <div className="public-hero-actions"><Link className="public-button public-button-primary" to="/workspace">Open Workspace <ArrowRight size={17} /></Link><Link className="public-button public-button-outline" to="/demo">Explore a Synthetic Example <ArrowUpRight size={17} /></Link></div>
         </div>
       </section>
     </div>

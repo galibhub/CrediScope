@@ -10,6 +10,8 @@ import { api, type ExplanationResponse, type PredictionResponse } from '../lib/a
 import { notifyPredictionHistoryChanged } from '../lib/historyEvents'
 import { emptyBorrowerValues, validateBorrowerValues, type BorrowerErrors, type BorrowerField, type BorrowerValues } from '../lib/validation'
 import { IndividualPredictionExplanation } from '../components/data/IndividualPredictionExplanation'
+import { ScenarioComparison } from '../components/data/ScenarioComparison'
+import { downloadAssessmentPdf } from '../lib/assessmentReport'
 
 const groups: Array<{ title: string; description: string; fields: Array<{
   id: BorrowerField; label: string; required?: boolean; hint?: string; suffix?: string; min?: number; max?: number; step?: string
@@ -44,6 +46,8 @@ const groups: Array<{ title: string; description: string; fields: Array<{
   },
 ]
 
+const sectionId = (title: string) => `assessment-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
 export function AssessmentPage() {
   const [values, setValues] = useState<BorrowerValues>({ ...emptyBorrowerValues })
   const [errors, setErrors] = useState<BorrowerErrors>({})
@@ -51,6 +55,9 @@ export function AssessmentPage() {
   const [saveSnapshot, setSaveSnapshot] = useState(false)
   const [saveShap, setSaveShap] = useState(false)
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null)
+  const [resultReceivedAt, setResultReceivedAt] = useState<Date | null>(null)
+  const [reportPending, setReportPending] = useState(false)
+  const [reportError, setReportError] = useState('')
   const [submittedInput, setSubmittedInput] = useState<ReturnType<typeof validateBorrowerValues>['input']>(null)
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
   const [explanationError, setExplanationError] = useState<string | null>(null)
@@ -63,6 +70,8 @@ export function AssessmentPage() {
     setValues((current) => ({ ...current, [field]: value }))
     setErrors((current) => ({ ...current, [field]: undefined }))
     setPrediction(null)
+    setResultReceivedAt(null)
+    setReportError('')
     setSubmittedInput(null)
     setExplanation(null)
     setExplanationError(null)
@@ -80,6 +89,8 @@ export function AssessmentPage() {
     if (!validated.input) return
     const sequence = ++requestSequence.current
     setPrediction(null)
+    setResultReceivedAt(null)
+    setReportError('')
     setSubmittedInput(null)
     setPending('predict')
     try {
@@ -90,6 +101,7 @@ export function AssessmentPage() {
       })
       if (sequence !== requestSequence.current) return
       setPrediction(result)
+      setResultReceivedAt(new Date())
       setSubmittedInput(validated.input)
       if (result.persisted) notifyPredictionHistoryChanged()
       setPending('explain')
@@ -125,14 +137,40 @@ export function AssessmentPage() {
   }
 
   const hasErrors = Object.values(errors).some(Boolean)
+  const exportReport = async () => {
+    if (!prediction || !submittedInput || !resultReceivedAt) return
+    setReportPending(true)
+    setReportError('')
+    try {
+      await downloadAssessmentPdf({
+        input: submittedInput,
+        prediction,
+        explanation,
+        reference: prediction.prediction_id ?? `unsaved-${resultReceivedAt.toISOString()}`,
+        resultReceivedAt,
+      })
+    } catch (downloadError) {
+      setReportError(downloadError instanceof Error ? downloadError.message : 'The assessment report could not be generated.')
+    } finally {
+      setReportPending(false)
+    }
+  }
+  const requiredFields = groups.flatMap((group) => group.fields.filter((field) => field.required))
+  const liveValidation = validateBorrowerValues(values)
+  const requiredComplete = requiredFields.filter((field) => values[field.id].trim() !== '' && !liveValidation.errors[field.id]).length
 
   return (
     <div className="page-stack">
       <PageHeading eyebrow="INDIVIDUAL WORKFLOW" title="New credit assessment" description="Enter the ten model inputs. Optional values can be left unknown." aside={<Badge>Research use only</Badge>} />
       <div className="assessment-layout">
         <form className="form-column" onSubmit={runAssessment} noValidate>
+          <Card className="assessment-progress-card">
+            <div className="assessment-progress-top"><div><strong>Assessment inputs</strong><span>{requiredComplete} of {requiredFields.length} required fields completed</span></div><span className="assessment-progress-count">{Math.round(requiredComplete / requiredFields.length * 100)}%</span></div>
+            <div className="assessment-progress-track" role="progressbar" aria-label="Required fields completed" aria-valuemin={0} aria-valuemax={requiredFields.length} aria-valuenow={requiredComplete}><span style={{ width: `${requiredComplete / requiredFields.length * 100}%` }} /></div>
+            <nav className="assessment-section-nav" aria-label="Assessment form sections">{groups.map((group, index) => <a key={group.title} href={`#${sectionId(group.title)}`}><span>{String(index + 1).padStart(2, '0')}</span>{group.title}</a>)}</nav>
+          </Card>
           {groups.map((group) => (
-            <Card key={group.title}>
+            <Card key={group.title} id={sectionId(group.title)} className="assessment-group-card">
               <CardHeader title={group.title} description={group.description} />
               <div className="field-grid">
                 {group.fields.map((field) => (
@@ -199,6 +237,7 @@ export function AssessmentPage() {
         </aside>
       </div>
 
+      {reportError && <ErrorState title="PDF report unavailable" description={reportError} />}
       {prediction && submittedInput && <IndividualPredictionExplanation
         prediction={prediction}
         input={submittedInput}
@@ -206,7 +245,10 @@ export function AssessmentPage() {
         loading={pending === 'explain' && explanation === null && explanationError === null}
         error={explanationError}
         onRetry={() => void requestExplanation()}
+        onDownloadReport={() => void exportReport()}
+        reportPending={reportPending}
       />}
+      {prediction && submittedInput && <ScenarioComparison baselineInput={submittedInput} baselinePrediction={prediction} baselineExplanation={explanation} />}
 
       <IntegrationPending title="Prediction uses the live FastAPI model" description="No Atlas URI is required for predictions that are not saved. History saving depends on MongoDB availability and is reported explicitly." />
     </div>

@@ -5,7 +5,7 @@
 - Backend: FastAPI + Pydantic; loads the exported joblib pipeline and SHAP artifacts once at startup.
 - Database: MongoDB through the official PyMongo Async driver (`AsyncMongoClient`). Configure `MONGODB_URI` and `MONGODB_DATABASE` through environment variables or `backend/.env`.
 - Model and SHAP artifacts remain local and immutable.
-- Local development: API on `localhost:8000`; optional MongoDB service via root Docker Compose; frontend dev server uses `localhost:5173`.
+- Local development: API on `127.0.0.1:8000`; optional MongoDB service via root Docker Compose; Vite prefers `127.0.0.1:5173` and can fall back to another port. Default CORS origins explicitly allow `localhost` and `127.0.0.1` on ports 5173 and 5174; `CORS_ORIGINS` overrides these defaults.
 - Public routes: `/`, `/about`, `/methodology`, and `/demo`. Workspace routes are canonical under `/workspace`; prior direct workspace paths redirect.
 
 ## Backend module boundaries
@@ -19,7 +19,8 @@
 - `app/api/`: health, model info, prediction, batch, explain and history routes.
 
 ## API contract
-- `GET /health`: separate model, SHAP and MongoDB readiness fields.
+- `GET /health/live`: process liveness only; it does not depend on MongoDB or model artifacts.
+- `GET /health` and `GET /health/ready`: model, SHAP and MongoDB readiness. They return `503` with component states when storage is unconfigured/unavailable or artifacts fail verification.
 - `GET /model-info`: immutable model name/version, target, threshold, calibration note and held-out test snapshot.
 - `POST /predict`, `POST /predict/batch`: existing inference behavior; optional `?persist=true&save_input_snapshot=false&save_shap_explanation=false` history save. Batch requests can pass each valid input's original CSV row number and submitted/invalid row counts.
 - `POST /explain`: SHAP output on the raw log-odds scale.
@@ -37,7 +38,7 @@
 - By default, borrower inputs are not stored (`input_snapshot: null`). Store the ten validated feature values only when `save_input_snapshot=true`; no identity fields are accepted or collected.
 - Individual SHAP data is stored only when `save_shap_explanation=true`. Retain feature attributions and explanation metadata without transformed borrower feature values. List endpoints do not load either snapshot or SHAP details.
 - No seed data. History is empty until actual predictions are saved.
-- MongoDB unavailable: `/health` reports degraded and history routes return `503`; inference and SHAP remain usable.
+- MongoDB unavailable or unconfigured: readiness reports degraded and history routes return `503`; `/health/live` remains available while prediction and SHAP endpoints remain usable when artifacts are ready.
 
 ## Frontend module boundaries
 - `frontend/src/App.tsx`: React Router routes with lazy page loading.

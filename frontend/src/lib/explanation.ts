@@ -21,6 +21,21 @@ export type FeatureDescriptor = {
   valueLabel: string
   submittedValue: number | null
   source: 'input' | 'derived' | 'missing-indicator' | 'unknown'
+  meaning: string
+}
+
+export type PlainLanguageFactor = { factor: ShapFactor; descriptor: FeatureDescriptor }
+export type PlainLanguageSummary = { strongest: PlainLanguageFactor[]; increasing: PlainLanguageFactor[]; decreasing: PlainLanguageFactor[]; text: string }
+
+const SAFE_FEATURE_MEANINGS: Record<string, string> = {
+  credit_usage: 'Unsecured credit used relative to available credit.', age: 'Age in years.',
+  late_30_59_count: 'Count of submitted payment delays from 30 to 59 days.',
+  late_60_89_count: 'Count of submitted payment delays from 60 to 89 days.',
+  late_90_plus_count: 'Count of submitted payment delays of 90 days or more.',
+  debt_burden: 'Debt and financial obligations relative to income.', monthly_income: 'Monthly income amount.',
+  active_credit_accounts: 'Count of open credit lines and loans.', property_loans: 'Count of real-estate loans or lines of credit.',
+  dependents: 'Count of dependents.', total_late_count: 'Derived sum of the three submitted payment-delay counts; available only when all are provided.',
+  any_late_payment: 'Derived indicator for whether any of the three submitted delay counts is above zero; available only when all are provided.',
 }
 
 const fieldKeys = new Set<string>([
@@ -59,6 +74,7 @@ export function describeShapFeature(factor: ShapFactor, input: BorrowerInput): F
       valueLabel: displayValue(value),
       submittedValue: value,
       source: 'missing-indicator',
+      meaning: `Indicates whether ${SAFE_FEATURE_MEANINGS[sourceKey] ?? humanizeUnknownFeature(sourceKey)} was missing in the submitted input.`,
     }
   }
 
@@ -73,6 +89,7 @@ export function describeShapFeature(factor: ShapFactor, input: BorrowerInput): F
       valueLabel: value === null ? 'Not derived · one or more delay inputs were not provided' : `${numberFormat.format(value)} · derived from submitted delay counts`,
       submittedValue: value,
       source: 'derived',
+      meaning: SAFE_FEATURE_MEANINGS.total_late_count,
     }
   }
 
@@ -86,6 +103,7 @@ export function describeShapFeature(factor: ShapFactor, input: BorrowerInput): F
       valueLabel: value === null ? 'Not derived · one or more delay inputs were not provided' : value === 1 ? '1 · at least one submitted delay count is above zero' : '0 · all submitted delay counts are zero',
       submittedValue: value,
       source: 'derived',
+      meaning: SAFE_FEATURE_MEANINGS.any_late_payment,
     }
   }
 
@@ -98,6 +116,7 @@ export function describeShapFeature(factor: ShapFactor, input: BorrowerInput): F
       valueLabel: displayValue(value),
       submittedValue: value,
       source: 'input',
+      meaning: SAFE_FEATURE_MEANINGS[normalized] ?? 'Meaning not verified; interpret this factor cautiously.',
     }
   }
 
@@ -107,6 +126,7 @@ export function describeShapFeature(factor: ShapFactor, input: BorrowerInput): F
     valueLabel: 'Submitted value unavailable',
     submittedValue: null,
     source: 'unknown',
+    meaning: 'Meaning not verified; interpret this transformed factor cautiously.',
   }
 }
 
@@ -134,6 +154,21 @@ export function splitShapFactors(factors: ShapFactor[]) {
   return {
     increasing: factors.filter((factor) => factor.direction === 'increases_default_score'),
     decreasing: factors.filter((factor) => factor.direction === 'decreases_default_score'),
+  }
+}
+
+export function buildPlainLanguageSummary(factors: ShapFactor[], input: BorrowerInput, count = 3): PlainLanguageSummary {
+  const described = rankTopShapFactors(factors, count).map((factor) => ({ factor, descriptor: describeShapFeature(factor, input) }))
+  const increasing = described.filter(({ factor }) => factor.direction === 'increases_default_score')
+  const decreasing = described.filter(({ factor }) => factor.direction === 'decreases_default_score')
+  const names = described.map(({ descriptor }) => descriptor.label)
+  return {
+    strongest: described,
+    increasing,
+    decreasing,
+    text: names.length
+      ? `The strongest factors influencing this estimate were ${names.join(', ')}. These describe how the model used this assessment’s inputs; they do not establish causes.`
+      : 'No individual SHAP contributions were returned for this assessment.',
   }
 }
 

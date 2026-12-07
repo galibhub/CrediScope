@@ -22,7 +22,7 @@ export function DataTable<Row>({
   footer?: ReactNode
 }) {
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" role="region" aria-label={`${caption}. Scroll horizontally to view all columns.`} tabIndex={0}>
       <table className="data-table">
         <caption className="sr-only">{caption}</caption>
         <thead><tr>{columns.map((column) => <th key={column.key} scope="col" className={column.align === 'right' ? 'numeric' : undefined}>{column.heading}</th>)}</tr></thead>

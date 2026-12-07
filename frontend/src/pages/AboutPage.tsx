@@ -16,7 +16,7 @@ export function AboutPage() {
         <header className="public-page-intro">
           <p className="public-eyebrow">About CrediScope</p>
           <h1>A research workspace for understanding credit-risk models.</h1>
-          <p>CrediScope brings a saved machine-learning model, held-out evaluation artifacts, prediction workflows, and explainability into one transparent educational prototype.</p>
+          <p>CrediScope brings the saved model, held-out evaluation evidence, assessment workflows, and individual explanations into one transparent workspace.</p>
         </header>
 
         <section className="public-content-section">
@@ -34,7 +34,7 @@ export function AboutPage() {
           <PublicSectionHeading eyebrow="Platform capabilities" title="One product, two connected experiences" />
           <div className="public-capability-grid">
             <article><h3>Interactive public demo</h3><p>Choose an explicitly synthetic profile, edit its inputs, and request a real prediction and individual SHAP explanation. Demo calls disable history and snapshot persistence.</p><Link to="/demo">Try the demo <ArrowRight size={15} /></Link></article>
-            <article><h3>Full research workspace</h3><p>Use individual and CSV batch assessment, inspect saved history where available, review model insights, and check API/model readiness.</p><Link to="/workspace">Launch Workspace <ArrowRight size={15} /></Link></article>
+            <article><h3>Full research workspace</h3><p>Use individual and CSV batch assessment, inspect saved history where available, and review model evaluation. Service health is available in System Information.</p><Link to="/workspace">Open Workspace <ArrowRight size={15} /></Link></article>
           </div>
         </section>
 

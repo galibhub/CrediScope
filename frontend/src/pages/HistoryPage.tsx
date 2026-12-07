@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Clock3, Eye, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react'
+import { Clock3, Download, Eye, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorState, IntegrationPending, LoadingState } from '../components/ui/States'
 import { Badge, Card, CardHeader } from '../components/ui/Surface'
@@ -14,6 +14,9 @@ import {
   type PredictionHistorySummary,
 } from '../lib/api'
 import { notifyPredictionHistoryChanged } from '../lib/historyEvents'
+import { buildPlainLanguageSummary } from '../lib/explanation'
+import { predictionPresentation } from '../lib/predictionPresentation'
+import { downloadAssessmentPdf } from '../lib/assessmentReport'
 
 type View = 'all' | 'individual' | 'batch'
 const formatProbability = (value: number) => `${(value * 100).toFixed(2)}%`
@@ -36,27 +39,28 @@ function HistoricalShap({ record }: { record: PredictionHistoryItem }) {
     .sort((left, right) => Math.abs(right.shap_value) - Math.abs(left.shap_value))
     .slice(0, 5)
   const signedValue = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(6)}`
+  const plain = record.input_snapshot ? buildPlainLanguageSummary(factors, record.input_snapshot) : null
 
   if (!factors.length) {
     return <div className="historical-explanation-unavailable" role="status"><strong>No historical SHAP factors available</strong><span>The saved explanation contains no individual feature contributions. No global explanation is substituted.</span></div>
   }
 
   return <section className="historical-shap">
-    <h3>Saved individual SHAP explanation</h3>
-    <p>These are the explanation values saved for this prediction. SHAP is on the raw model-output (log-odds) scale, not a probability change or a causal explanation.</p>
+    <h3>Why did the model make this prediction?</h3>
+    <p>{plain?.text ?? 'The original input snapshot was not retained, so feature values cannot be safely restated here.'} Saved SHAP values are on the raw model-output (log-odds) scale, not probability changes or causes.</p>
     <div className="historical-shap-groups">
       <section><h4>Factors increasing the score</h4>{increasing.length
-        ? <ul>{increasing.map((factor) => <li key={factor.feature}><span>{factor.feature_label}</span><strong>{signedValue(factor.shap_value)}</strong></li>)}</ul>
+      ? <ul>{increasing.slice(0, 3).map((factor) => <li key={factor.feature}><span>{factor.feature_label}</span><strong>Pushes score higher</strong></li>)}</ul>
         : <p>No score-increasing contributions were saved.</p>}</section>
       <section><h4>Factors decreasing the score</h4>{decreasing.length
-        ? <ul>{decreasing.map((factor) => <li key={factor.feature}><span>{factor.feature_label}</span><strong>{signedValue(factor.shap_value)}</strong></li>)}</ul>
+      ? <ul>{decreasing.slice(0, 3).map((factor) => <li key={factor.feature}><span>{factor.feature_label}</span><strong>Pushes score lower</strong></li>)}</ul>
         : <p>No score-decreasing contributions were saved.</p>}</section>
     </div>
     <h4>Top five contributing features</h4>
     <ol className="historical-shap-top">{topFive.map((factor) => <li key={factor.feature}>
       <span>{factor.feature_label}</span>
       <Badge tone={factor.shap_value > 0 ? 'amber' : 'teal'}>{factor.shap_value > 0 ? 'Increases score' : factor.shap_value < 0 ? 'Decreases score' : 'No material change'}</Badge>
-      <strong>{signedValue(factor.shap_value)}</strong>
+      <strong>{signedValue(factor.shap_value)} · raw log-odds</strong>
     </li>)}</ol>
     <p className="table-help">{explanation.correlation_note}</p>
   </section>
@@ -88,6 +92,8 @@ export function HistoryPage() {
   const [batchDetailError, setBatchDetailError] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [reportPending, setReportPending] = useState(false)
+  const [reportError, setReportError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -240,6 +246,39 @@ export function HistoryPage() {
   const formatRowName = (item: PredictionHistorySummary) =>
     item.original_row_number !== null ? `CSV row ${item.original_row_number}` : `Prediction ${item.id}`
 
+  const exportSelectedReport = async () => {
+    if (!selected) return
+    setReportPending(true)
+    setReportError('')
+    try {
+      await downloadAssessmentPdf({
+        input: selected.input_snapshot,
+        prediction: {
+          prediction: selected.predicted_class,
+          prediction_label: selected.prediction_label,
+          estimated_probability: selected.estimated_probability,
+          decision_threshold: selected.decision_threshold,
+          prediction_period: selected.prediction_period,
+          calibration_status: selected.calibration_status,
+          model_version: selected.model_version,
+        },
+        explanation: selected.individual_shap,
+        reference: selected.id,
+        resultReceivedAt: new Date(selected.created_at),
+      })
+    } catch (downloadError) {
+      setReportError(downloadError instanceof Error ? downloadError.message : 'The assessment report could not be generated.')
+    } finally {
+      setReportPending(false)
+    }
+  }
+  const activeFilters = [
+    search ? `Search: ${search}` : null,
+    predictedClass === '1' ? 'Predicted: Serious Delinquency' : predictedClass === '0' ? 'Predicted: No Serious Delinquency' : null,
+    appliedDateFrom ? `From ${appliedDateFrom}` : null,
+    appliedDateTo ? `To ${appliedDateTo}` : null,
+  ].filter((value): value is string => value !== null)
+
   return (
     <div className="page-stack">
       <PageHeading eyebrow="SAVED RECORDS" title="Prediction history" description="Review real individual predictions and grouped batch assessments saved in MongoDB." aside={<Button type="button" variant="secondary" onClick={refresh} disabled={loading}><RefreshCw size={14} />Refresh</Button>} />
@@ -254,12 +293,13 @@ export function HistoryPage() {
         </div>
         <form className="history-filters history-filters-expanded" onSubmit={applyFilters}>
           <div className="field"><label htmlFor="history-search">Search record or batch ID</label><input id="history-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Enter an ID or part of an ID" /></div>
-          {view !== 'batch' && <div className="field"><label htmlFor="filter-class">Predicted class</label><select id="filter-class" value={predictedClass} onChange={(event) => { setPredictedClass(event.target.value as '' | '0' | '1'); setPage(1); setLoading(true) }}><option value="">All classes</option><option value="0">Serious delinquency not predicted</option><option value="1">Serious delinquency predicted</option></select></div>}
+          {view !== 'batch' && <div className="field"><label htmlFor="filter-class">Predicted class</label><select id="filter-class" value={predictedClass} onChange={(event) => { setPredictedClass(event.target.value as '' | '0' | '1'); setPage(1); setLoading(true) }}><option value="">All predictions</option><option value="0">Predicted: No Serious Delinquency</option><option value="1">Predicted: Serious Delinquency</option></select></div>}
           <div className="field"><label htmlFor="filter-date-from">From date</label><input id="filter-date-from" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></div>
           <div className="field"><label htmlFor="filter-date-to">To date</label><input id="filter-date-to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></div>
           <Button type="submit"><Search size={14} />Apply filters</Button>
           <div className="history-filter-note"><ShieldCheck size={15} />Only actual API records are shown.</div>
         </form>
+        {activeFilters.length > 0 && <div className="history-active-filters" aria-label="Active filters">{activeFilters.map((filter) => <Badge key={filter}>{filter}</Badge>)}</div>}
 
         <CardHeader title={view === 'batch' ? 'Batch assessment runs' : view === 'individual' ? 'Individual assessments' : 'All individual predictions'} description={`${total.toLocaleString()} ${view === 'batch' ? 'batch' : 'prediction'} record${total === 1 ? '' : 's'} match these filters.`} action={<Badge>{total.toLocaleString()} records</Badge>} />
         {notice && <div className="success-notice" role="status">{notice}</div>}
@@ -278,14 +318,14 @@ export function HistoryPage() {
         )}
 
         {!loading && !error && view !== 'batch' && items.length > 0 && <>
-          <div className="table-scroll history-table-scroll">
+          <div className="table-scroll history-table-scroll" role="region" aria-label="Prediction history table. Scroll horizontally to view all columns." tabIndex={0}>
             <table className="data-table history-table">
               <caption className="sr-only">Actual saved individual prediction history, including records from batch assessments.</caption>
               <thead><tr><th scope="col">Created</th><th scope="col">Result</th><th scope="col">Estimated probability</th><th scope="col">Threshold</th><th scope="col">Model</th><th scope="col">Source / CSV row</th><th scope="col">Saved data</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{items.map((item) => (
                 <tr key={item.id}>
                   <td>{new Date(item.created_at).toLocaleString()}</td>
-                  <td><Badge tone={item.predicted_class === 1 ? 'amber' : 'teal'}>{item.prediction_label}</Badge></td>
+                  <td><Badge tone={item.predicted_class === 1 ? 'amber' : 'teal'}>{predictionPresentation(item.predicted_class).title}</Badge></td>
                   <td className="numeric">{formatProbability(item.estimated_probability)}</td>
                   <td className="numeric">{item.decision_threshold.toPrecision(6)}</td>
                   <td>{item.model_name} · {item.model_version}</td>
@@ -299,7 +339,7 @@ export function HistoryPage() {
         </>}
 
         {!loading && !error && view === 'batch' && batches.length > 0 && <>
-          <div className="table-scroll history-table-scroll">
+          <div className="table-scroll history-table-scroll" role="region" aria-label="Batch history table. Scroll horizontally to view all columns." tabIndex={0}>
             <table className="data-table history-table batch-history-table">
               <caption className="sr-only">Saved batch execution summaries and individual result counts.</caption>
               <thead><tr><th scope="col">Created</th><th scope="col">Batch ID</th><th scope="col">Rows submitted</th><th scope="col">Valid / invalid</th><th scope="col">Class 0 / class 1</th><th scope="col">Model</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -319,13 +359,13 @@ export function HistoryPage() {
           {batchDetail && expandedBatchId === batchDetail.batch_id && <section className="batch-children">
             <h3>Individual predictions in this batch</h3>
             <p>{batchDetail.valid_predictions} saved result{batchDetail.valid_predictions === 1 ? '' : 's'} · {batchDetail.invalid_rows} invalid CSV row{batchDetail.invalid_rows === 1 ? '' : 's'} excluded from prediction.</p>
-            {batchDetail.predictions.length === 0 ? <EmptyState title="No individual records remain" description="This batch summary remains after its individual prediction records were deleted." /> : <div className="table-scroll">
+            {batchDetail.predictions.length === 0 ? <EmptyState title="No individual records remain" description="This batch summary remains after its individual prediction records were deleted." /> : <div className="table-scroll" role="region" aria-label="Predictions in this batch table. Scroll horizontally to view all columns." tabIndex={0}>
               <table className="data-table">
                 <caption className="sr-only">Individual saved predictions associated with this batch.</caption>
                 <thead><tr><th scope="col">CSV row</th><th scope="col">Result</th><th scope="col">Estimated probability</th><th scope="col">Threshold</th><th scope="col">Saved data</th><th scope="col">Details</th></tr></thead>
                 <tbody>{batchDetail.predictions.map((item) => <tr key={item.id}>
                   <th scope="row">{item.original_row_number ?? 'Not recorded'}</th>
-                  <td><Badge tone={item.predicted_class === 1 ? 'amber' : 'teal'}>{item.prediction_label}</Badge></td>
+                  <td><Badge tone={item.predicted_class === 1 ? 'amber' : 'teal'}>{predictionPresentation(item.predicted_class).title}</Badge></td>
                   <td className="numeric">{formatProbability(item.estimated_probability)}</td>
                   <td className="numeric">{item.decision_threshold.toPrecision(6)}</td>
                   <td>{item.save_input_snapshot ? 'Input snapshot' : 'Metadata'}{item.save_shap_explanation ? ' + SHAP' : ''}</td>
@@ -343,9 +383,10 @@ export function HistoryPage() {
       {detailError && <ErrorState title="Record details unavailable" description={detailError} />}
       {selected && (
         <Card className="record-detail" aria-live="polite">
-          <CardHeader title="Prediction record details" description={`Record ${selected.id}${selected.batch_id ? ` · Batch ${selected.batch_id} · CSV row ${selected.original_row_number ?? 'not recorded'}` : ''}`} action={<Badge>{new Date(selected.created_at).toLocaleString()}</Badge>} />
+          <CardHeader title="Prediction record details" description={`Record ${selected.id}${selected.batch_id ? ` · Batch ${selected.batch_id} · CSV row ${selected.original_row_number ?? 'not recorded'}` : ''}`} action={<div className="prediction-result-actions"><Button type="button" variant="secondary" disabled={reportPending} onClick={() => void exportSelectedReport()}><Download size={14} />{reportPending ? 'Preparing PDF…' : 'Download PDF'}</Button><Badge>{new Date(selected.created_at).toLocaleString()}</Badge></div>} />
+          {reportError && <ErrorState title="PDF report unavailable" description={reportError} />}
           <div className="detail-grid">
-            <div><span>Predicted class</span><strong>{selected.predicted_class} · {selected.prediction_label}</strong></div>
+          <div><span>Prediction</span><strong>{predictionPresentation(selected.predicted_class).title}</strong><p>{predictionPresentation(selected.predicted_class).description}</p></div>
             <div><span>Model score (uncalibrated)</span><strong>{formatProbability(selected.estimated_probability)}</strong></div>
             <div><span>Classification threshold</span><strong>{selected.decision_threshold.toPrecision(17)}</strong></div>
             <div><span>Assessment date and time</span><strong>{new Date(selected.created_at).toLocaleString()}</strong></div>
@@ -354,7 +395,7 @@ export function HistoryPage() {
           </div>
           <section className="historical-interpretation">
             <h3>Interpretation</h3>
-            <p>The model classified this assessment as <strong>class {selected.predicted_class}</strong> because its uncalibrated score of <strong>{formatProbability(selected.estimated_probability)}</strong> {selected.estimated_probability >= selected.decision_threshold ? 'met or exceeded' : 'was below'} the saved threshold of <strong>{formatProbability(selected.decision_threshold)}</strong>. This is an academic estimate for serious delinquency within {selected.prediction_period.toLowerCase()}, not a lending decision or a guarantee of an outcome.</p>
+            <p>The model selected this class because the score {selected.estimated_probability >= selected.decision_threshold ? 'met or exceeded' : 'was below'} the configured threshold. Probability output is uncalibrated and does not guarantee a future outcome.</p>
           </section>
           {selected.input_snapshot && <div className="snapshot-block"><h3>Input snapshot saved with consent</h3><dl>{Object.entries(selected.input_snapshot).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value ?? 'Unknown'}</dd></div>)}</dl></div>}
           <p className="table-help">{selected.save_input_snapshot ? 'This record includes the ten inputs that were explicitly opted in.' : 'This record contains prediction metadata only; borrower inputs were not saved.'}</p>

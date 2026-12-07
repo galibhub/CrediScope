@@ -25,7 +25,8 @@ export function MethodologyPage() {
             <article><span>Validation records</span><strong>{evaluation.dataset.validationRecords.toLocaleString()}</strong></article>
             <article><span>Held-out test records</span><strong>{evaluation.dataset.testRecords.toLocaleString()}</strong></article>
           </div>
-          <p className="public-prose">The test split contains {formatPercent(evaluation.prevalence)} positive cases. Evaluation values on this page refer to that held-out test sample, not current operational predictions.</p>
+          <p className="public-prose">The test split contains {formatPercent(evaluation.prevalence)} positive cases ({Math.round(evaluation.prevalence * evaluation.sampleSize).toLocaleString()} of {evaluation.sampleSize.toLocaleString()}). This imbalance makes accuracy alone a weak summary; PR-AUC, precision, and recall provide additional context.</p>
+          <p className="public-prose">The source documented by the project is the <a href="https://www.kaggle.com/c/GiveMeSomeCredit/data" target="_blank" rel="noreferrer">Give Me Some Credit Kaggle competition</a>. The exported split is group-aware: {evaluation.dataset.trainingRecords.toLocaleString()} training, {evaluation.dataset.validationRecords.toLocaleString()} validation, and {evaluation.dataset.testRecords.toLocaleString()} held-out test records.</p>
         </section>
 
         <section className="public-content-section">
@@ -50,7 +51,8 @@ export function MethodologyPage() {
             <article><span>Saved threshold</span><strong><code>{evaluation.threshold}</code></strong></article>
             <article><span>Probability calibration</span><strong>{evaluation.calibration}</strong></article>
           </div>
-          <p className="public-prose">The returned score is uncalibrated. Class 1 is selected when the score meets or exceeds the saved threshold; this class label is a model output against the serious-delinquency target, not a loan decision.</p>
+          <p className="public-prose">The returned score is uncalibrated. Class 1 is selected when the score meets or exceeds the saved threshold; this class label is a model output against the serious-delinquency target, not a loan decision. The threshold was selected by validation-set F1 maximization and remains fixed during inference.</p>
+          <p className="public-prose">The API accepts 10 documented fields; the saved pipeline uses 14 ordered columns, and the SHAP artifact names 15 transformed features, including missingness indicators. These counts describe different stages of the exported pipeline.</p>
         </section>
 
         <section className="public-content-section public-section-soft public-evaluation-section">

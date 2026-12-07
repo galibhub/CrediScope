@@ -1,5 +1,62 @@
 # Changelog
 
+## 2026-12-07 — Full audit, readiness, and deployment integration review
+- Audited the current source, data/model contract, MongoDB lifecycle, security posture, and fetched GitHub branches. Added explicit Vercel CORS support and quoted/whitespace-separated allowlist parsing without wildcard origins.
+- Separated process liveness from full readiness. `/health` and `/health/ready` now return 503 when MongoDB is unconfigured/unavailable; prediction and SHAP remain usable, while history correctly remains unavailable.
+- Verified backend **58 passed / 2 live-write skips**, frontend **58 passed across 15 files**, typecheck, lint, build, npm/pip dependency audits, and local synthetic API behavior. No live database writes or model/artifact changes.
+- Documented external Render hostname inconsistency and timeout, unresolved live MongoDB cause, branch history comparison, and deployment steps in `reports/qa/`.
+
+## 2026-12-04 — Final UI/UX implementation
+- Refined contrast and type hierarchy, reduced persistent prototype/status wording, added first-use overview guidance, improved batch repair directions and history filter visibility, and moved intermediate-width workspace navigation to the accessible drawer.
+- Landing CTAs now distinguish Open Workspace from Explore a Synthetic Example. System Information remains the detailed operational status destination; no API/model/data behavior changed.
+- Verified 50 route/viewport combinations across five widths and ten routes at 720px; no document overflow. Keyboard focus, drawer navigation, browser history, form labels, screen-reader chart naming, and console/network state were checked. Frontend typecheck, lint, 55 tests and production build passed.
+- Full report and visual comparison: `reports/qa/FINAL_UI_UX_IMPLEMENTATION_REPORT.md`. Screenshots: `reports/qa/ui-ux-final/`.
+
+## 2026-12-04 — Website design/UX audit (documentation only)
+- Added `reports/qa/WEBSITE_DESIGN_UX_AUDIT.md` with page inventory, product/design scorecard, measured contrast pairs, content classification, prioritized findings and future roadmap.
+- Verified ten routes at five browser widths, landing HTTP 200 and healthy live `/health`. No application code, environment, model, API, or database content changed.
+
+## 2026-12-04 — Plain-language predicted-class wording
+- Replaced technical response labels in result surfaces with exact class-dependent titles and descriptions. Central mapping is used by new/demo assessment, history, overview recent activity, PDF, batch table/CSV, and scenario comparison.
+- Actual score remains visible; class selection and threshold remain unchanged. Frontend **55 tests across 14 files**, typecheck and lint passed.
+
+## 2026-12-04 — Human-friendly prediction explanation
+- Reframed individual and historical SHAP around a simple plain-language summary, verified input values/meanings, explicit push-up/push-down directions, and a collapsible full technical view with raw class-1 log-odds and additivity residual.
+- Shared summary generation across new assessments, saved history, scenario comparison and PDF; unknown engineered factors are explicitly unverified. No business risk bands or causal wording added.
+- Frontend typecheck/lint/build passed; **53 tests across 13 files passed**. Model, API, database and stored records unchanged.
+
+## 2026-12-03 — Correct Home navigation in active local app
+- Found that port 5173 served the duplicate `/Users/galib/Downloads/CrediScope-main` checkout. Replaced it with the current repository's Vite server on port 5173.
+- Moved visible Home navigation above the Workspace group, added a home icon and accessible label, and retained the logo link to `/`. Home and Overview remain separate routes.
+- Verified desktop/mobile browser navigation, nested-route refresh, and back/forward; navigation tests **5 passed**, typecheck/lint passed. No backend or stored-data changes.
+
+## 2026-12-03 — Final product refinement
+- Fixed CrediScope logo and explicit Home navigation to return to the public landing page; added mobile drawer Escape/focus support and route tests.
+- Added client-generated PDF reports for new and saved assessments and a live what-if comparison that opts out of persistence. The report includes SHAP only when a matching individual explanation is available.
+- Improved batch guidance, template/sample download choices, rejected-row export, and successful-result CSV coverage. Added a shared platform health/model-info provider and clarified the model card/methodology.
+- Verification: backend 56 passed, 2 skipped; frontend typecheck/lint/build passed and 51 tests across 13 files passed. API/MongoDB/model/SHAP checks were read-only; synthetic prediction, 2-row batch, SHAP, and what-if used persistence off. 24 browser route/viewport combinations rendered without horizontal overflow.
+- No model or data change; no user history write/delete, commit, push, or deployment. Full report: `reports/qa/FINAL_IMPLEMENTATION_REPORT.md`.
+
+## 2026-12-03 — Workspace workflow refinement
+- Added clear Workspace/Platform navigation labels and a current-page context strip to the application shell.
+- Added valid-required-field progress and direct section navigation to individual assessment. Added batch workflow stage cues for file selection, validation, and results; current state is exposed accessibly.
+- Verified backend suite (**58 passed**, one pre-existing deprecation warning), frontend typecheck/lint/build, **36 frontend tests**, read-only live API/MongoDB/model/SHAP checks, and desktop/mobile browser captures. No prediction history writes/deletes or model changes were made.
+- Visual references and remaining limitations are documented in `reports/qa/PRODUCT_REFRESH.md`.
+
+## 2026-12-03 — Full-stack audit and reliability fixes
+- Fixed FastAPI's local CORS defaults for both localhost and loopback on ports 5173 and 5174; added regression coverage for those origins and for rejecting unknown origins. Live preflight requests now return 200 from the active Vite port 5174.
+- Added best-effort cleanup and regression coverage for partial MongoDB batch inserts on reported write failures. Prevented stale live-statistics responses from overriding a newly selected date range, with a race regression test.
+- Added screen-reader data summaries for saved-history outcome, daily trend, source and estimated-probability charts.
+- Raised test-only pytest from 8.4.2 to 9.0.3 after pip-audit identified an advisory; `pip-audit` and `npm audit` now report zero known vulnerabilities.
+- Verification: backend **56 passed, 2 optional live-write tests skipped**, compile and dependency checks passed; frontend typecheck/lint/build passed and **36 tests across 9 files** passed. Chrome checked 10 routes at desktop/mobile sizes; actual synthetic single prediction/SHAP and batch prediction used persistence off. MongoDB health and history/statistics read-only endpoints returned healthy/HTTP 200. No database writes, deletes, commits or deployments were performed.
+- Full severity-ranked findings and limitations are in `reports/qa/COMPLETE_AUDIT.md`.
+
+## 2026-12-03 — Local development environment loading
+- Confirmed backend already loads ignored `backend/.env` via `python-dotenv` using an absolute backend-project path; retained the existing MongoDB lifespan/client implementation and dependency.
+- Added ignored `frontend/.env.local` pointing the Vite API client at `http://127.0.0.1:8000`; configured Vite to prefer loopback port 5173 and use the next available port if occupied.
+- Existing `.env` and `.venv` resources were present and ignored. Existing processes occupied ports 8000, 5173 and 5174 and were not stopped. A Python settings check from `/tmp` confirmed dotenv loading with URI variables removed from the process environment; Vite served transformed API code with the expected base URL on 5173 and 5174. Current `/health` reports model/SHAP ready and MongoDB unavailable; no retry or database write was made.
+- `npm run dev` was attempted but Vite refused a second process due to its existing project lock. The exact backend startup could not run because port 8000 is already occupied. No application tests were run.
+
 ## 2026-12-03 — Public research website and interactive demo
 - Added public landing, About, Methodology, and Demo routes with a responsive public shell; moved the workspace to canonical `/workspace/...` routes and retained redirects for previous paths.
 - Added editable synthetic demo presets that use the existing validation, actual `/predict` and same-input individual `/explain` responses, with all persistence options disabled and no history API calls.

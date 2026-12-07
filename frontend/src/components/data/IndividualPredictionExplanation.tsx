@@ -1,10 +1,11 @@
-import { ArrowDownRight, ArrowUpRight, TriangleAlert } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Download, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, CardHeader } from '../ui/Surface'
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import type { BorrowerInput, ExplanationResponse, PredictionResponse, ShapFactor } from '../../lib/api'
-import { comparePredictionToThreshold, describeShapFeature, hasIndividualShapExplanation, rankTopShapFactors, splitShapFactors } from '../../lib/explanation'
+import { buildPlainLanguageSummary, comparePredictionToThreshold, describeShapFeature, hasIndividualShapExplanation, rankTopShapFactors, splitShapFactors } from '../../lib/explanation'
+import { predictionPresentation } from '../../lib/predictionPresentation'
 
 const percent = (value: number) => `${(value * 100).toFixed(2)}%`
 const raw = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(6)}`
@@ -17,20 +18,22 @@ function FactorRows({ factors, input, direction }: {
   if (factors.length === 0) {
     return <p className="explanation-no-factors">No {direction === 'increasing' ? 'upward' : 'downward'} SHAP contributions were returned for this assessment.</p>
   }
-  return <ul className="individual-factor-list">
-    {factors.map((factor) => {
+  const renderFactors = (items: ShapFactor[]) => <ul className="individual-factor-list">
+    {items.map((factor) => {
       const descriptor = describeShapFeature(factor, input)
-      const indicator = descriptor.source === 'missing-indicator'
       const sentence = direction === 'increasing'
-        ? 'The returned SHAP contribution pushed this assessment’s raw model score upward.'
-        : 'The returned SHAP contribution pushed this assessment’s raw model score downward.'
+        ? 'The model used this input in a way that moved its raw score toward serious delinquency.'
+        : 'The model used this input in a way that moved its raw score away from serious delinquency.'
       return <li key={factor.feature}>
         <div className="individual-factor-heading"><strong>{descriptor.label}</strong><Badge tone={direction === 'increasing' ? 'amber' : 'teal'}>{direction === 'increasing' ? <><ArrowUpRight size={12} />Score increased</> : <><ArrowDownRight size={12} />Score decreased</>}</Badge></div>
-        <p>{sentence}</p>
-        <span className="individual-factor-value">{indicator ? 'Original submitted value: ' : descriptor.source === 'derived' ? 'Derived from submitted values: ' : 'Submitted value: '}{descriptor.valueLabel}</span>
+        <p>{sentence} {descriptor.meaning}</p>
+        <span className="individual-factor-value">{descriptor.source === 'derived' ? 'Derived input: ' : 'Value provided: '}{descriptor.valueLabel}</span>
       </li>
     })}
   </ul>
+  const visible = rankTopShapFactors(factors, 3)
+  const extra = factors.filter((factor) => !visible.includes(factor))
+  return <>{renderFactors(visible)}{extra.length > 0 && <details className="factor-more-details"><summary>View all {factors.length} contributing factors</summary>{renderFactors(extra)}</details>}</>
 }
 
 function ContributionChart({ factors, input }: { factors: ShapFactor[]; input: BorrowerInput }) {
@@ -67,25 +70,29 @@ function ContributionChart({ factors, input }: { factors: ShapFactor[]; input: B
   </>
 }
 
-export function IndividualPredictionExplanation({ prediction, input, explanation, loading, error, onRetry }: {
+export function IndividualPredictionExplanation({ prediction, input, explanation, loading, error, onRetry, onDownloadReport, reportPending = false }: {
   prediction: PredictionResponse
   input: BorrowerInput
   explanation: ExplanationResponse | null
   loading: boolean
   error: string | null
   onRetry: () => void
+  onDownloadReport?: () => void
+  reportPending?: boolean
 }) {
   const comparison = comparePredictionToThreshold(prediction, input)
   const groups = explanation ? splitShapFactors(explanation.all_factors) : null
+  const summary = explanation ? buildPlainLanguageSummary(explanation.all_factors, input) : null
   const available = hasIndividualShapExplanation(explanation)
   const scoreClass = prediction.prediction === 1 ? 'Class 1' : 'Class 0'
+  const presentation = predictionPresentation(prediction.prediction)
   const thresholdCopy = comparison.relation === 'at'
     ? 'at the decision threshold'
     : `${comparison.relation} the decision threshold`
 
   return <>
     <Card className="prediction-result" aria-live="polite">
-      <CardHeader title="Assessment summary" description="A plain-language reading of the saved model’s response." action={<Badge tone={prediction.prediction === 1 ? 'amber' : 'teal'}>{scoreClass} · {prediction.prediction_label}</Badge>} />
+      <CardHeader title={presentation.title} description={presentation.description} action={<div className="prediction-result-actions">{onDownloadReport && <Button type="button" variant="secondary" disabled={reportPending} onClick={onDownloadReport}><Download size={14} />{reportPending ? 'Preparing PDF…' : 'Download PDF'}</Button>}<Badge tone={prediction.prediction === 1 ? 'amber' : 'teal'}>{scoreClass}</Badge></div>} />
       <div className="result-metric-grid">
         <div><span>Estimated model score <em>(uncalibrated)</em></span><strong>{percent(prediction.estimated_probability)}</strong></div>
         <div><span>Saved decision threshold</span><strong>{percent(prediction.decision_threshold)}</strong><small className="result-exact-value">Exact saved value: {prediction.decision_threshold.toPrecision(17)}</small></div>
@@ -110,12 +117,13 @@ export function IndividualPredictionExplanation({ prediction, input, explanation
     </Card>
 
     <Card className="shap-card" aria-live="polite">
-      <CardHeader title="Individual SHAP explanation" description="Computed from the actual submitted inputs by the FastAPI /explain endpoint." action={<Badge tone="neutral">Raw log-odds</Badge>} />
-      <div className="shap-explainer-note">Positive SHAP contributions increase raw model output; negative contributions decrease it. They are not probability changes or causes. Contribution sizes describe relative influence for this assessment.</div>
+      <CardHeader title="Why did the model make this prediction?" description="An individual explanation computed from the same submitted inputs as this result." action={<Badge tone="neutral">Simple view</Badge>} />
+      <div className="shap-explainer-note">The factors below describe how the model used the supplied information. They do not prove why an event happened and are not probability changes or causes.</div>
       {loading && <LoadingState label="Generating individual SHAP explanation from the submitted assessment" />}
       {error && <ErrorState title="Individual explanation unavailable" description={error} />}
       {!loading && !error && explanation && !available && <EmptyState title="No individual SHAP factors returned" description="The API returned no individual feature contributions. CrediScope will not infer or substitute an explanation." />}
       {available && explanation && groups && <>
+        <p className="shap-plain-summary">{summary?.text}</p>
         <div className="individual-factor-grid">
           <section className="individual-factor-panel">
             <h3><ArrowUpRight size={16} />Factors increasing the score</h3>
@@ -134,18 +142,18 @@ export function IndividualPredictionExplanation({ prediction, input, explanation
         <p className="correlated-feature-warning">{explanation.correlation_note}</p>
         <details className="technical-shap-details">
           <summary>Technical SHAP details · raw log-odds values</summary>
-          <p>These values are on the model’s raw output scale. Do not read them as probability percentage points or causal effects.</p>
-          <div className="technical-reference-grid"><div><span>Base value</span><strong>{raw(explanation.base_value)}</strong></div><div><span>Raw model output</span><strong>{raw(explanation.raw_model_output)}</strong></div><div><span>Base plus SHAP sum</span><strong>{raw(explanation.shap_sum_plus_base)}</strong></div><div><span>Explanation scale</span><strong>{explanation.explanation_scale}</strong></div></div>
-          {explanation.all_factors.length > 0 && <div className="table-scroll"><table className="data-table technical-shap-table"><caption className="sr-only">Actual individual SHAP log-odds contributions for this assessment</caption><thead><tr><th scope="col">Feature</th><th scope="col">Submitted / derived value</th><th scope="col">Direction</th><th scope="col">Raw SHAP value</th></tr></thead><tbody>{rankTopShapFactors(explanation.all_factors, explanation.all_factors.length).map((factor) => {
+          <p>These values explain class 1 (serious delinquency) on the model’s raw output scale. Do not read them as probability percentage points or causal effects.</p>
+          <div className="technical-reference-grid"><div><span>Base value</span><strong>{raw(explanation.base_value)}</strong></div><div><span>Raw model output</span><strong>{raw(explanation.raw_model_output)}</strong></div><div><span>Base plus SHAP sum</span><strong>{raw(explanation.shap_sum_plus_base)}</strong></div><div><span>Additivity difference</span><strong>{raw(explanation.shap_sum_plus_base - explanation.raw_model_output)}</strong></div><div><span>Output scale</span><strong>{explanation.explanation_scale}</strong></div></div>
+          {explanation.all_factors.length > 0 && <div className="table-scroll"><table className="data-table technical-shap-table"><caption className="sr-only">Actual individual SHAP log-odds contributions for this assessment</caption><thead><tr><th scope="col">Transformed feature</th><th scope="col">Input / derived value</th><th scope="col">Direction</th><th scope="col">Raw SHAP value</th></tr></thead><tbody>{rankTopShapFactors(explanation.all_factors, explanation.all_factors.length).map((factor) => {
             const descriptor = describeShapFeature(factor, input)
             return <tr key={factor.feature}><th scope="row">{descriptor.label}</th><td>{descriptor.valueLabel}</td><td>{factor.direction === 'increases_default_score' ? 'Increases raw score' : factor.direction === 'decreases_default_score' ? 'Decreases raw score' : 'No material change'}</td><td className="numeric">{raw(factor.shap_value)}</td></tr>
           })}</tbody></table></div>}
         </details>
         <div className="global-vs-individual-note"><strong>Individual vs global explanation</strong><span>This view explains one submitted assessment using its returned SHAP values. <Link to="/insights">Global SHAP insights</Link> summarize feature importance across the evaluation sample and do not explain this individual.</span></div>
       </>}
+      <details className="how-to-read-result"><summary>How to read this result</summary><ul><li>The score is the model’s estimate, not a guarantee; its probability output is uncalibrated.</li><li>The predicted class comes from comparing the score with the configured threshold.</li><li>SHAP contributions describe model behavior, not causes. Different inputs can produce a different estimate.</li><li>This research estimate is not a lending decision.</li></ul></details>
       {!loading && !error && !explanation && <div className="explanation-unavailable" role="status">An individual SHAP explanation has not been returned for this assessment.</div>}
       {error && <Button type="button" variant="secondary" onClick={onRetry}>Retry individual explanation</Button>}
     </Card>
-    <p className="academic-notice">{prediction.notice}</p>
   </>
 }

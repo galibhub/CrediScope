@@ -40,4 +40,29 @@ describe('usePredictionStats', () => {
     await waitFor(() => expect(result.current.error).toContain('unavailable'))
     expect(result.current.stats).toBeNull()
   })
+
+  it('loads the newly selected range while an older range request is still pending', async () => {
+    let resolveThirtyDay!: (value: PredictionStatsResponse) => void
+    let resolveSevenDay!: (value: PredictionStatsResponse) => void
+    const thirtyDay = new Promise<PredictionStatsResponse>((resolve) => { resolveThirtyDay = resolve })
+    const sevenDay = new Promise<PredictionStatsResponse>((resolve) => { resolveSevenDay = resolve })
+    const sevenDayStats = { ...emptyStats, date_range: '7d' as const, total_predictions: 1 }
+    const request = vi.spyOn(api, 'predictionStats')
+      .mockReturnValueOnce(thirtyDay)
+      .mockReturnValueOnce(sevenDay)
+    const { result, rerender } = renderHook(({ range }: { range: '30d' | '7d' }) => usePredictionStats(range), {
+      initialProps: { range: '30d' as '30d' | '7d' },
+    })
+
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
+    rerender({ range: '7d' })
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+
+    await act(async () => { resolveSevenDay(sevenDayStats) })
+    await waitFor(() => expect(result.current.stats?.date_range).toBe('7d'))
+    await act(async () => { resolveThirtyDay(emptyStats) })
+
+    expect(result.current.stats?.date_range).toBe('7d')
+    expect(result.current.stats?.total_predictions).toBe(1)
+  })
 })

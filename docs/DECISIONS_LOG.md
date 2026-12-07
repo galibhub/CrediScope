@@ -1,5 +1,41 @@
 # Decisions Log
 
+## 2026-12-07 — Readiness and known production-origin CORS
+- **Separate process liveness from full readiness:** `/health/live` stays independent of model/database dependencies; `/health` remains backward-compatible as the readiness report and now returns 503 if MongoDB is missing or unreachable, while reporting component states. `/health/ready` is an explicit alias for hosting checks. Prediction and SHAP can still operate when history storage is unavailable.
+- **Allow only the known Vercel origin in defaults:** Add `https://credi-scope-mu.vercel.app` alongside explicit local origins; keep credentials disabled and do not allow `*`. Normalize quoting/whitespace in comma-separated `CORS_ORIGINS` so dashboard formatting cannot silently invalidate origins.
+- **Do not guess the current Atlas root cause:** Earlier live evidence showed Atlas recovery without source changes; current Render health was unreachable and the two supplied hostnames disagree. Skip live writes until a dedicated staging target is confirmed; preserve the current database name and data.
+- **Retain both unrelated Git histories:** Complete path/tree comparison found no `main`-only paths. The planned integration merge keeps the old `main` tip as a parent while selecting the later verified application tree and preserving backup refs.
+- **Verification:** Backend 58 passed, 2 URI-gated live DB tests skipped; frontend 58 passed across 15 files; compile, dependency checks/audits, typecheck, lint, build, and local synthetic API/preflight checks passed. Production dashboard checks and browser/container execution remain unavailable.
+
+## 2026-12-04 — Final website polish
+- **Use the audit's contrast palette across text-bearing components:** keep locally bundled Inter and set secondary text to `#52645D`, primary text/actions to `#172A29` / `#138560`, and tabular numerals for aligned values. Representative text pairs were measured against their actual surfaces; do not infer conformance from token values alone.
+- **Keep health details in System Information:** remove generic persistent API status and the Overview health list, retain contextual operation errors, and show the model configuration and link on Overview. This preserves truthful health reporting without repeating it in every workspace screen.
+- **Give no-history users a real next step:** show New Assessment and Batch Assessment only when the selected statistics period contains zero saved predictions; do not synthesize activity.
+- **Use the mobile drawer before the desktop layout becomes cramped:** breakpoint is 1120px; Home stays above the Workspace group and each navigation link closes the drawer.
+- **Preserve the saved backend/model contract:** all changes are frontend presentation, accessibility, and documentation. MongoDB records, API contracts, XGBoost/SHAP artifacts, feature order, threshold, and evaluation values remain untouched.
+- **Treat 720 CSS px as a zoom-layout proxy, not a native zoom test:** browser zoom settings were unavailable in the headless CDP path. Report that distinction explicitly and retain follow-up manual zoom/screen-reader review.
+
+## 2026-12-04 — Plain-language explanation over raw attribution first
+- Keep default SHAP presentation focused on the top three verified contributors per direction; preserve all 15 raw factor values, base value, raw output, output scale and additivity residual behind a native disclosure.
+- Derive concise summaries from absolute-ranked actual SHAP factors and centralized feature metadata. Show only original submitted values or deterministically documented derived values; show “not provided” for nulls and flag unverified transformed features.
+- Reuse the summary utility in immediate result, historical detail, scenario comparison and PDF. Historical explanation remains available only from that record’s saved SHAP; no recomputation or global explanation substitute.
+- Backend extraction was inspected: class index 1 is explained; signed SHAP directions target serious delinquency on raw model/log-odds output. No contributions are transformed to probability points.
+- Verification: 53 frontend tests passed; typecheck, lint and production build passed. Immutable model and saved history remain unchanged.
+
+## 2026-12-03 — Final workflow, reporting, and local verification
+- **Route the brand and Home affordance to `/`:** The shell is shared with the workspace, so returning Home must leave `/workspace/...`; Overview remains a distinct workspace destination. Mobile drawer dismissal restores focus and Escape closes it.
+- **Generate assessment PDFs from available response evidence:** Use the received prediction and only matching, saved/returned individual SHAP; do not recompute or substitute global SHAP. Historical reports explicitly say when input snapshots or SHAP were not retained. PDF generation stays client-side.
+- **Keep scenario comparison ephemeral:** Call the existing prediction and explanation endpoints with all persistence flags false; describe changes as hypothetical, not causal or calibrated.
+- **Keep original batch row identity and values:** Rejected exports preserve the source cells and reasons; successful CSV rows keep source order. Do not merge equal-valued rows because equal feature inputs are not proof of a duplicate customer.
+- **Consolidate platform status polling in the shell provider:** Overview, System, and shared navigation consume one initial health/model-info request pair instead of issuing duplicate requests.
+- **Verification and safety:** 56 backend tests passed (2 opt-in live-write cases skipped), 51 frontend tests passed, typecheck/lint/build passed, and actual live API checks used only unsaved synthetic inputs plus read-only history/analytics requests. Protected model/SHAP/metric artifacts were confirmed unchanged. No user data was written or deleted.
+
+## 2026-12-03 — Assessment progress and batch-stage guidance
+- **Use input-validity progress:** Count only required fields that have a non-empty value accepted by the existing input validator. This keeps the progress indicator tied to the current API contract without adding a separate validation implementation.
+- **Keep batch guidance state-derived:** The three workflow steps reflect the existing file selection, parsed validation, and actual completed-result states. No prediction or persistence is triggered by the indicator.
+- **Use native section links and semantic progress/list markup:** This supports keyboard navigation and assistive technology while avoiding another UI dependency.
+- **Verification:** Frontend workflow tests cover assessment progress changes and batch current stage; desktop/mobile captures are in `reports/qa/PRODUCT_REFRESH.md`. Existing model, API, consent, and persistence behavior is unchanged.
+
 ## 2026-12-03 — Public research site and non-persistent demo
 - **Use the root route for public research content:** Keep `/`, `/about`, `/methodology`, and `/demo` in a distinct public shell, and move the application workspace to `/workspace/...`. Redirect the previous direct workspace paths rather than breaking existing links.
 - **Demonstrate the actual system without creating history:** Use clearly synthetic, editable examples and existing validation; send all three persistence flags as false and request individual SHAP for the same in-memory input. Do not call history APIs or hardcode prediction outcomes.
@@ -44,6 +80,18 @@
 - Use a restrained financial analytics design rather than generic AI-themed visuals.
 
 Add future decisions with date, context, decision, and trade-off. Do not silently contradict earlier decisions; record superseding decisions explicitly.
+
+## 2026-12-03 — Full-stack audit fixes
+- **Allow only explicit local Vite origins by default:** Add localhost/127.0.0.1 for 5173 and 5174 after a live preflight showed the active 5174 origin was rejected. Preserve `CORS_ORIGINS` as the deployment override and keep wildcard origins disabled.
+- **Compensate for failed partial batch inserts:** Attempt to delete all UUIDs in a batch if the driver reports an insert failure; log cleanup failures without changing the prediction response or exposing input values. Trade-off: cleanup is best-effort because standalone MongoDB offers no multi-collection transaction guarantee.
+- **Let newly selected analytics ranges supersede stale requests:** Track request generations so late responses cannot overwrite the current range. Same-range requests remain deduplicated.
+- **Expose chart values to assistive technology:** Keep compact visual axis labels and add full-text summaries sourced from the same API data; no new chart dependency or data source is introduced.
+- **Patch the vulnerable test runner conservatively:** Upgrade pinned pytest to 9.0.3, the reported fixed release for the identified test-only vulnerability; inference/runtime dependencies and model artifacts remain unchanged.
+
+## 2026-12-03 — Local startup environment configuration
+- **Keep the existing backend dotenv path:** `Settings.from_env()` already calls `load_dotenv(BASE_DIR / ".env", override=False)` and `python-dotenv` is pinned. This makes `uvicorn app.main:app --reload` independent of shell exports and preserves explicitly supplied environment overrides.
+- **Use Vite's standard env file and port selection:** Add ignored `frontend/.env.local` with the loopback API URL and configure port 5173 with `strictPort: false`, so Vite uses the familiar port when free and its normal fallback when occupied.
+- **Leave already-running services untouched:** Ports 8000 and 5173 were occupied during this setup. The current API health response reports MongoDB unreachable; do not claim successful startup verification from that status. Trade-off: fresh process startup and frontend env-file reload remain pending restart of those services.
 
 ## 2026-12-02 — Phase 3.5 Visual Refinement
 - **Keep the refinement in the existing shared stylesheet and components:** Applying design tokens and page-class overrides improves all six pages without risking API, validation, data, or model behavior. Trade-off: some legacy page-specific rules remain earlier in the stylesheet; the final refinement layer deliberately supersedes only presentation rules.

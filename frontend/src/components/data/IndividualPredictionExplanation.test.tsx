@@ -26,7 +26,7 @@ const emptyExplanation: ExplanationResponse = {
 describe('individual prediction explanation panels', () => {
   it('explains a class 0 score below threshold and reports an empty SHAP response honestly', () => {
     render(<IndividualPredictionExplanation prediction={prediction} input={input} explanation={emptyExplanation} loading={false} error={null} onRetry={vi.fn()} />)
-    expect(screen.getByText('Class 0 · Serious Delinquency Not Predicted')).toBeInTheDocument()
+    expect(screen.getByText('Predicted: No Serious Delinquency')).toBeInTheDocument()
     expect(screen.getByText(/below the decision threshold/i)).toBeInTheDocument()
     expect(screen.getByText(/11.37 percentage points/i)).toBeInTheDocument()
     expect(screen.getByText('No individual SHAP factors returned')).toBeInTheDocument()

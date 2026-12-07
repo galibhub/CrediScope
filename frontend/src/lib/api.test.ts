@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')
+
 const prediction = {
   prediction: 0 as const,
   prediction_label: 'Serious Delinquency Not Predicted',
@@ -33,7 +35,7 @@ describe('typed API client', () => {
 
     await expect(api.predict(input, { persist: true, saveInputSnapshot: false })).resolves.toEqual(prediction)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('http://localhost:8000/predict?persist=true&save_input_snapshot=false&save_shap_explanation=false')
+    expect(url).toBe(`${API_BASE_URL}/predict?persist=true&save_input_snapshot=false&save_shap_explanation=false`)
     expect(JSON.parse(String(init.body))).toEqual(input)
     expect(init.method).toBe('POST')
   })
@@ -57,7 +59,7 @@ describe('typed API client', () => {
       page: 2, pageSize: 20, predictedClass: 1, source: 'batch', search: 'abc123',
       createdFrom: '2026-12-01T00:00:00.000Z',
     })
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/predictions?page=2&page_size=20&predicted_class=1&source=batch&search=abc123&created_from=2026-12-01T00%3A00%3A00.000Z')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/predictions?page=2&page_size=20&predicted_class=1&source=batch&search=abc123&created_from=2026-12-01T00%3A00%3A00.000Z`)
     await expect(api.history()).rejects.toMatchObject({ status: 503 })
   })
 
@@ -79,7 +81,7 @@ describe('typed API client', () => {
       invalidRows: 3,
     })
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('http://localhost:8000/predict/batch?persist=true&save_input_snapshot=false&save_shap_explanation=true&original_row_numbers=2&original_row_numbers=5&submitted_rows=5&invalid_rows=3')
+    expect(url).toBe(`${API_BASE_URL}/predict/batch?persist=true&save_input_snapshot=false&save_shap_explanation=true&original_row_numbers=2&original_row_numbers=5&submitted_rows=5&invalid_rows=3`)
     expect(JSON.parse(String(init.body))).toEqual([input, input])
   })
 
@@ -90,8 +92,8 @@ describe('typed API client', () => {
     vi.stubGlobal('fetch', fetchMock)
     await api.batchHistory({ page: 1, search: 'batch-id' })
     await api.deleteBatch('batch-id')
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/predictions/batches?page=1&page_size=20&search=batch-id')
-    expect(fetchMock.mock.calls[1][0]).toBe('http://localhost:8000/predictions/batches/batch-id')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/predictions/batches?page=1&page_size=20&search=batch-id`)
+    expect(fetchMock.mock.calls[1][0]).toBe(`${API_BASE_URL}/predictions/batches/batch-id`)
     expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('DELETE')
   })
 
@@ -105,6 +107,6 @@ describe('typed API client', () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(stats))
     vi.stubGlobal('fetch', fetchMock)
     await expect(api.predictionStats('7d')).resolves.toEqual(stats)
-    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/predictions/stats?range=7d')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API_BASE_URL}/predictions/stats?range=7d`)
   })
 })

@@ -14,6 +14,7 @@ import { usePredictionStats } from '../hooks/usePredictionStats'
 import { Button } from '../components/ui/Button'
 import { usePlatformData } from '../hooks/usePlatformData'
 import { PREDICTION_HISTORY_CHANGED } from '../lib/historyEvents'
+import { predictionPresentation } from '../lib/predictionPresentation'
 
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`
 
@@ -48,20 +49,10 @@ export function OverviewPage() {
   }, [])
 
   const matrix = platform.modelInfo?.confusion_matrix
-  const connected = (value: boolean | undefined) => value === undefined ? 'Unknown' : value ? 'Ready' : 'Not ready'
-  const statusText = platform.loading ? 'Checking' : platform.apiReachable ? 'Ready' : platform.apiReachable === false ? 'Unavailable' : 'Unknown'
-  const databaseText = platform.health?.mongodb_status === 'connected'
-    ? 'Connected'
-    : platform.health?.mongodb_status === 'unavailable'
-      ? 'Unavailable'
-      : platform.health?.mongodb_status === 'not_configured'
-        ? 'Not configured'
-        : 'Unknown'
 
   return (
     <div className="page-stack">
       <PageHeading eyebrow="CREDITSCOPE ANALYTICS" title="Prediction overview" description="Saved prediction activity and verified offline model evaluation." aside={<Badge tone="teal">Live saved history</Badge>} />
-      {!platform.loading && platform.healthError && <ErrorState title="API health could not be checked" description={platform.healthError} />}
 
       <Card className="stats-overview-panel">
         <div className="stats-toolbar">
@@ -77,6 +68,7 @@ export function OverviewPage() {
         {statsQuery.error && <ErrorState title="Prediction statistics unavailable" description={statsQuery.error} />}
         {(!statsQuery.stats || statsQuery.stats.date_range !== range) && !statsQuery.error && <LoadingState label="Loading saved prediction statistics" />}
         {statsQuery.stats?.date_range === range && <>
+          {statsQuery.stats.total_predictions === 0 && <div className="first-use-panel"><div><strong>No saved assessments in the selected range</strong><p>Run an individual assessment or submit a CSV batch. History appears here only when saving is explicitly selected.</p></div><div><Link className="button button-primary" to="/workspace/assessments/new">New Assessment <ArrowRight size={15} /></Link><Link className="button button-secondary" to="/workspace/assessments/batch">Batch Assessment</Link></div></div>}
           <section aria-label="Saved prediction statistics" className="metric-grid stats-metric-grid">
             <MetricCard label="Total Predictions" value={statsQuery.stats.total_predictions.toLocaleString()} context="Saved records in selected period" icon={<Database size={16} />} />
             <MetricCard label="Serious Delinquency Predicted" value={statsQuery.stats.serious_delinquency_predicted.toLocaleString()} context="Predicted class 1 · saved records" icon={<ShieldAlert size={16} />} />
@@ -116,20 +108,14 @@ export function OverviewPage() {
             <div className="recent-list">{recentItems.map((item) => (
               <div className="recent-row" key={item.id}>
                 <span className={`prediction-class-dot ${item.predicted_class === 1 ? 'prediction-positive' : ''}`} aria-hidden="true" />
-                <div className="recent-record"><strong>{item.prediction_label}</strong><span>{new Date(item.created_at).toLocaleString()} · {item.source} · v{item.model_version}</span></div>
+                <div className="recent-record"><strong>{predictionPresentation(item.predicted_class).title}</strong><span>{new Date(item.created_at).toLocaleString()} · {item.source} · v{item.model_version}</span></div>
                 <strong className="recent-score">{percent(item.estimated_probability)}</strong>
               </div>
             ))}</div>
           )}
         </Card>
         <Card>
-          <CardHeader title="Model & system health" description="Current API readiness and fixed model configuration." action={<button className="health-refresh" onClick={platform.refresh} type="button">Refresh</button>} />
-          <div className="overview-health-list">
-            <div><span className="overview-health-name"><span className={`status-indicator ${platform.apiReachable ? 'is-ready' : platform.apiReachable === false ? 'is-error' : ''}`} />API</span><Badge tone={platform.apiReachable ? 'teal' : platform.apiReachable === false ? 'red' : 'neutral'}>{statusText}</Badge></div>
-            <div><span className="overview-health-name"><span className={`status-indicator ${platform.health?.model_loaded ? 'is-ready' : platform.health ? 'is-error' : ''}`} />Model</span><Badge tone={platform.health?.model_loaded ? 'teal' : platform.health ? 'red' : 'neutral'}>{platform.loading ? 'Checking' : connected(platform.health?.model_loaded)}</Badge></div>
-            <div><span className="overview-health-name"><span className={`status-indicator ${platform.health?.shap_loaded ? 'is-ready' : platform.health ? 'is-error' : ''}`} />SHAP</span><Badge tone={platform.health?.shap_loaded ? 'teal' : platform.health ? 'red' : 'neutral'}>{platform.loading ? 'Checking' : connected(platform.health?.shap_loaded)}</Badge></div>
-            <div><span className="overview-health-name"><span className={`status-indicator ${platform.health?.mongodb_status === 'connected' ? 'is-ready' : platform.health?.mongodb_status === 'unavailable' ? 'is-error' : ''}`} />MongoDB</span><Badge tone={platform.health?.mongodb_status === 'connected' ? 'teal' : platform.health?.mongodb_status === 'unavailable' ? 'red' : 'neutral'}>{platform.loading ? 'Checking' : databaseText}</Badge></div>
-          </div>
+          <CardHeader title="Model configuration" description="The saved model used for current assessments." action={<Link className="text-link" to="/workspace/system">System information <ArrowRight size={14} /></Link>} />
           <div className="reference-list overview-reference-list">
             <div><span>Model</span><strong>{platform.modelInfo?.model ?? evaluation.model} · v{platform.modelInfo?.model_version ?? evaluation.version}</strong></div>
             <div><span>Threshold</span><strong className="tabular">{(platform.modelInfo?.threshold ?? evaluation.threshold).toPrecision(17)}</strong></div>

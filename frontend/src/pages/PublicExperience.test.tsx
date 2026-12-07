@@ -67,8 +67,8 @@ describe('public website routes', () => {
   it('uses the landing page at / and offers a workspace route', async () => {
     render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: /Understand Credit Risk Through Explainable AI/i })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Public navigation' })).getByRole('link', { name: /Launch Workspace/i })).toHaveAttribute('href', '/workspace')
-    expect(screen.getByRole('link', { name: /Try Interactive Demo/i })).toHaveAttribute('href', '/demo')
+    expect(within(screen.getByRole('navigation', { name: 'Public navigation' })).getByRole('link', { name: /Open Workspace/i })).toHaveAttribute('href', '/workspace')
+    expect(document.querySelector('.public-hero-actions a[href="/demo"]')).toHaveTextContent('Explore a Synthetic Example')
   })
 
   it.each([
@@ -107,15 +107,15 @@ describe('non-persistent interactive demo', () => {
       late_60_89_count: 1,
       dependents: 2,
     }
-    expect(await screen.findByText('Assessment summary')).toBeInTheDocument()
+    expect(await screen.findByText('Predicted: No Serious Delinquency')).toBeInTheDocument()
     await waitFor(() => expect(api.explain).toHaveBeenCalledWith(input))
     expect(api.predict).toHaveBeenCalledWith(input, {
       persist: false,
       saveInputSnapshot: false,
       saveShapExplanation: false,
     })
-    expect(screen.getByText('Individual SHAP explanation')).toBeInTheDocument()
-    expect(screen.getByText('Class 0 · Serious Delinquency Not Predicted')).toBeInTheDocument()
+    expect(screen.getByText('Why did the model make this prediction?')).toBeInTheDocument()
+    expect(screen.getByText('Predicted: No Serious Delinquency')).toBeInTheDocument()
     expect(api.history).not.toHaveBeenCalled()
   })
 

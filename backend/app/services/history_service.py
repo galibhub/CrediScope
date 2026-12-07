@@ -85,6 +85,29 @@ def _map_error(exc: PyMongoError) -> Exception:
     return PersistenceOperationError(f"MongoDB operation failed: {type(exc).__name__}")
 
 
+async def _rollback_prediction_documents(
+    db_manager: DatabaseManager,
+    docs: Sequence[dict[str, Any]],
+    *,
+    source: str,
+) -> None:
+    """Best-effort cleanup if a multi-document persistence operation fails."""
+    try:
+        await PredictionRepository.rollback_many(
+            db_manager,
+            [str(document["_id"]) for document in docs],
+        )
+    except PyMongoError as exc:
+        log_event(
+            logger,
+            logging.ERROR,
+            "mongodb_write_rollback_failed",
+            error_type=type(exc).__name__,
+            source=source,
+            record_count=len(docs),
+        )
+
+
 async def persist_computed_predictions(
     db_manager: DatabaseManager, *, artifacts: ModelArtifacts,
     customers: Sequence[BorrowerInput], predictions: Sequence[PredictionResponse],
@@ -110,8 +133,12 @@ async def persist_computed_predictions(
             original_row_number=row_numbers[index] if source == "batch" else None,
             explanation=explanation))
     try:
-        saved = ([await PredictionRepository.create(db_manager, docs[0])] if len(docs) == 1
-                 else await PredictionRepository.create_many(db_manager, docs))
+        try:
+            saved = ([await PredictionRepository.create(db_manager, docs[0])] if len(docs) == 1
+                     else await PredictionRepository.create_many(db_manager, docs))
+        except PyMongoError:
+            await _rollback_prediction_documents(db_manager, docs, source=source)
+            raise
         if source == "batch" and batch_id is not None:
             class_1_count = sum(int(item.prediction) == 1 for item in predictions)
             batch_doc = {
@@ -126,7 +153,7 @@ async def persist_computed_predictions(
             try:
                 await PredictionRepository.create_batch(db_manager, batch_doc)
             except Exception:
-                await PredictionRepository.rollback_many(db_manager, [item["_id"] for item in saved])
+                await _rollback_prediction_documents(db_manager, docs, source=source)
                 raise
     except DatabaseUnavailableError:
         raise

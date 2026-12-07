@@ -103,13 +103,22 @@ async def health(request: Request) -> HealthResponse | JSONResponse:
         db_configured, db_connected, db_error = await db_manager.check_connection()
 
     if not db_configured:
-        db_status = "not_configured"
-    elif db_connected:
-        db_status = "connected"
-    else:
-        db_status = "unavailable"
+        payload = HealthResponse(
+            status="degraded",
+            model_loaded=artifacts.pipeline is not None,
+            shap_loaded=artifacts.explainer is not None,
+            artifacts_verified=True,
+            mongodb_configured=False,
+            mongodb_connected=False,
+            mongodb_status="not_configured",
+            detail="MongoDB is not configured; prediction endpoints remain available, but history is unavailable.",
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(),
+        )
 
-    if db_configured and not db_connected:
+    if not db_connected:
         payload = HealthResponse(
             status="degraded",
             model_loaded=artifacts.pipeline is not None,
@@ -117,7 +126,7 @@ async def health(request: Request) -> HealthResponse | JSONResponse:
             artifacts_verified=True,
             mongodb_configured=True,
             mongodb_connected=False,
-            mongodb_status=db_status,
+            mongodb_status="unavailable",
             detail=f"MongoDB unreachable ({db_error or 'connection_failed'}); prediction endpoints remain available.",
         )
         return JSONResponse(
@@ -132,8 +141,20 @@ async def health(request: Request) -> HealthResponse | JSONResponse:
         artifacts_verified=True,
         mongodb_configured=db_configured,
         mongodb_connected=db_connected,
-        mongodb_status=db_status,
+        mongodb_status="connected",
     )
+
+
+@router.get("/health/live", tags=["Service"])
+async def liveness() -> dict[str, str]:
+    """Confirm the API process is serving requests without checking dependencies."""
+    return {"status": "alive"}
+
+
+@router.get("/health/ready", response_model=HealthResponse, tags=["Service"])
+async def readiness(request: Request) -> HealthResponse | JSONResponse:
+    """Report whether model, SHAP, and history storage are ready together."""
+    return await health(request)
 
 
 @router.get("/model-info", response_model=ModelInfoResponse, tags=["Model"])

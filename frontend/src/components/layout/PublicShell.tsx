@@ -60,7 +60,7 @@ export function PublicShell() {
             <Link key={label} to={to} onClick={() => setMenuOpen(false)}>{label}</Link>
           ))}
           <Link className="public-nav-cta" to="/workspace" onClick={() => setMenuOpen(false)}>
-            Launch Workspace <ArrowUpRight size={16} aria-hidden="true" />
+            Open Workspace <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
         </nav>
       </header>
@@ -72,7 +72,7 @@ export function PublicShell() {
           <div>
             <Link className="public-footer-brand" to="/">CrediScope</Link>
             <p>Explainable credit-risk research, presented with care.</p>
-            <p className="public-footer-disclaimer">Academic research prototype · Not a lending or approval system</p>
+            <p className="public-footer-disclaimer">Research estimate only · Not a lending decision</p>
           </div>
           <nav aria-label="Footer navigation">
             <Link to="/">Home</Link>
