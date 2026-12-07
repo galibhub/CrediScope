@@ -10,7 +10,7 @@
 - Vercel homepage returned HTTP 200. Browser executable/automation and Docker were unavailable for this run; prior browser evidence remains documented in the dated UI reports. `git diff --check` passed.
 - From the isolated merged worktree, backend compile and tests passed (**58 passed, 2 skipped**); frontend install, typecheck, lint, tests (**58 across 15 files**), build, and audit passed. The merge worktree remained clean. The integration push advanced `origin/main` to `d86dd3f3f32adbd96f9c8369b36cad2f403eee38`; fetch and `git ls-remote` confirmed the remote tip.
 - Reports: `reports/qa/FULL_PROJECT_AUDIT.md`, `MONGODB_ROOT_CAUSE_AND_FIX.md`, `FINAL_TEST_REPORT.md`, `GIT_MAIN_BRANCH_INTEGRATION.md`, and `PRODUCTION_DEPLOYMENT_CHECKLIST.md`.
-- Exact next step: fast-forward the linked local `main` worktree while preserving its untracked `backend/.venv` and `backend/run_local.sh`. Hosting/Atlas dashboard settings remain a human verification step.
+- The linked local `main` worktree was fast-forwarded after the push. Its pre-existing untracked `backend/.venv` and `backend/run_local.sh` were preserved and remain outside the integration commit. Exact next step: confirm Render hostname/environment, Atlas access-list/credential rotation/database target, and Vercel build-time API URL in the hosting dashboards; no dashboard changes were made.
 
 ## Final UI/UX improvement — complete (2026-12-04)
 - Implemented the actionable findings from `reports/qa/WEBSITE_DESIGN_UX_AUDIT.md`: higher contrast shared text tokens and component labels, tabular numerals, clearer first-use and rejected-row guidance, more focused public CTAs, simpler persistent product copy, keyboard-scrollable data tables, and drawer navigation at widths through 1120px.
