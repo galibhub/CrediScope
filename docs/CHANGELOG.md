@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — Local showcase preparation
+- Diagnosed current Atlas connectivity and database selection. Used the empty historical `crediscope_staging` database for synthetic live checks; preserved all records in `crediscope`.
+- Added a secret-safe MongoDB preflight/CRUD checker, loopback local starter, placeholder environment template, synthetic batch CSV, and `SHOWCASE_LOCAL_SETUP.md`.
+- Verified actual individual XGBoost/SHAP, history refresh, analytics, and mixed-validity batch persistence in the browser. Removed all three synthetic saved predictions afterward.
+- Backend **58 passed / 2 URI-gated skips**, live MongoDB tests **2 passed**, frontend **58 passed across 15 files** plus typecheck/lint/build/audit. Starter readiness and Ctrl-C cleanup passed.
+
 ## 2026-12-07 — Full audit, readiness, and deployment integration review
 - Audited the current source, data/model contract, MongoDB lifecycle, security posture, and fetched GitHub branches. Added explicit Vercel CORS support and quoted/whitespace-separated allowlist parsing without wildcard origins.
 - Separated process liveness from full readiness. `/health` and `/health/ready` now return 503 when MongoDB is unconfigured/unavailable; prediction and SHAP remain usable, while history correctly remains unavailable.

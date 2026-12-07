@@ -1,0 +1,4 @@
+credit_usage,age,late_30_59_count,debt_burden,monthly_income,active_credit_accounts,late_90_plus_count,property_loans,late_60_89_count,dependents
+0.42,42,1,0.28,5200,5,0,1,0,1
+0.15,50,0,0.30,6100,7,0,2,0,0
+0.20,17,0,0.35,4000,3,0,1,0,1

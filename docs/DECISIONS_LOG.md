@@ -1,5 +1,12 @@
 # Decisions Log
 
+## 2026-12-07 — Local showcase isolation and startup
+- **Use `crediscope_staging` for live showcase writes:** the existing `crediscope` database contains user history, while staging was empty and had the required indexes. Override `MONGODB_DATABASE` per process; preserve the existing `.env` value and data.
+- **Require staging/showcase suffix for diagnostic CRUD:** the checker permits `--crud` only for a database ending in `_staging` or `_showcase`, uses a unique synthetic ID, and deletes it in `finally`. Regular preflight remains read-only.
+- **Bind the local launcher to loopback and refuse occupied ports:** never terminate an unrelated listener; stop both child services when the user presses Ctrl-C. Require MongoDB readiness before launching the UI.
+- **Use Atlas on this Mac; document MongoDB Community as fallback:** Atlas DNS, TLS, ping, reads, indexes and CRUD work here. Friend laptop network/IP access has not been verified; Docker and `mongod` are not installed on this Mac.
+- **Do not fabricate history:** the sample CSV contains only synthetic inputs (2 valid, 1 invalid); all displayed predictions and SHAP explanations come from the saved artifacts. History persistence remains opt-in and input snapshots remain off by default.
+
 ## 2026-12-07 — Readiness and known production-origin CORS
 - **Separate process liveness from full readiness:** `/health/live` stays independent of model/database dependencies; `/health` remains backward-compatible as the readiness report and now returns 503 if MongoDB is missing or unreachable, while reporting component states. `/health/ready` is an explicit alias for hosting checks. Prediction and SHAP can still operate when history storage is unavailable.
 - **Allow only the known Vercel origin in defaults:** Add `https://credi-scope-mu.vercel.app` alongside explicit local origins; keep credentials disabled and do not allow `*`. Normalize quoting/whitespace in comma-separated `CORS_ORIGINS` so dashboard formatting cannot silently invalidate origins.
