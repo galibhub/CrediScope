@@ -395,8 +395,13 @@ def test_prediction_stats_invalid_range_and_database_unavailable(client):
 def test_mongodb_unconfigured_keeps_inference_but_history_unavailable():
     app = create_app(Settings(model_dir=MODEL_DIR, shap_dir=SHAP_DIR))
     with TestClient(app) as client:
-        health = client.get("/health").json()
+        response = client.get("/health")
+        assert response.status_code == 503
+        health = response.json()
         assert health["mongodb_status"] == "not_configured"
+        assert health["status"] == "degraded"
+        assert client.get("/health/live").status_code == 200
+        assert client.get("/health/ready").status_code == 503
         assert client.get("/predictions").status_code == 503
         assert client.get("/predictions/stats?range=all").status_code == 503
         assert client.post("/predict", json=BORROWER).status_code == 200

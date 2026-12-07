@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — Full audit, readiness, and deployment integration review
+- Audited the current source, data/model contract, MongoDB lifecycle, security posture, and fetched GitHub branches. Added explicit Vercel CORS support and quoted/whitespace-separated allowlist parsing without wildcard origins.
+- Separated process liveness from full readiness. `/health` and `/health/ready` now return 503 when MongoDB is unconfigured/unavailable; prediction and SHAP remain usable, while history correctly remains unavailable.
+- Verified backend **58 passed / 2 live-write skips**, frontend **58 passed across 15 files**, typecheck, lint, build, npm/pip dependency audits, and local synthetic API behavior. No live database writes or model/artifact changes.
+- Documented external Render hostname inconsistency and timeout, unresolved live MongoDB cause, branch history comparison, and deployment steps in `reports/qa/`.
+
 ## 2026-12-04 — Final UI/UX implementation
 - Refined contrast and type hierarchy, reduced persistent prototype/status wording, added first-use overview guidance, improved batch repair directions and history filter visibility, and moved intermediate-width workspace navigation to the accessible drawer.
 - Landing CTAs now distinguish Open Workspace from Explore a Synthetic Example. System Information remains the detailed operational status destination; no API/model/data behavior changed.

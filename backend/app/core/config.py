@@ -15,13 +15,21 @@ DEFAULT_CORS_ORIGINS = (
     "http://127.0.0.1:5173",
     "http://localhost:5174",
     "http://127.0.0.1:5174",
+    "https://credi-scope-mu.vercel.app",
 )
 
 
 def _parse_cors_origins(raw: str | None) -> Tuple[str, ...]:
     if not raw:
         return DEFAULT_CORS_ORIGINS
-    origins = tuple(origin.strip() for origin in raw.split(",") if origin.strip())
+    cleaned = raw.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {"'", '"'}:
+        cleaned = cleaned[1:-1]
+    origins = tuple(
+        origin.strip().strip("'\"")
+        for origin in cleaned.split(",")
+        if origin.strip().strip("'\"") and origin.strip().strip("'\"") != "*"
+    )
     return origins or DEFAULT_CORS_ORIGINS
 
 

@@ -1,5 +1,12 @@
 # Decisions Log
 
+## 2026-12-07 — Readiness and known production-origin CORS
+- **Separate process liveness from full readiness:** `/health/live` stays independent of model/database dependencies; `/health` remains backward-compatible as the readiness report and now returns 503 if MongoDB is missing or unreachable, while reporting component states. `/health/ready` is an explicit alias for hosting checks. Prediction and SHAP can still operate when history storage is unavailable.
+- **Allow only the known Vercel origin in defaults:** Add `https://credi-scope-mu.vercel.app` alongside explicit local origins; keep credentials disabled and do not allow `*`. Normalize quoting/whitespace in comma-separated `CORS_ORIGINS` so dashboard formatting cannot silently invalidate origins.
+- **Do not guess the current Atlas root cause:** Earlier live evidence showed Atlas recovery without source changes; current Render health was unreachable and the two supplied hostnames disagree. Skip live writes until a dedicated staging target is confirmed; preserve the current database name and data.
+- **Retain both unrelated Git histories:** Complete path/tree comparison found no `main`-only paths. The planned integration merge keeps the old `main` tip as a parent while selecting the later verified application tree and preserving backup refs.
+- **Verification:** Backend 58 passed, 2 URI-gated live DB tests skipped; frontend 58 passed across 15 files; compile, dependency checks/audits, typecheck, lint, build, and local synthetic API/preflight checks passed. Production dashboard checks and browser/container execution remain unavailable.
+
 ## 2026-12-04 — Final website polish
 - **Use the audit's contrast palette across text-bearing components:** keep locally bundled Inter and set secondary text to `#52645D`, primary text/actions to `#172A29` / `#138560`, and tabular numerals for aligned values. Representative text pairs were measured against their actual surfaces; do not infer conformance from token values alone.
 - **Keep health details in System Information:** remove generic persistent API status and the Overview health list, retain contextual operation errors, and show the model configuration and link on Overview. This preserves truthful health reporting without repeating it in every workspace screen.

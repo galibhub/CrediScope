@@ -19,7 +19,8 @@
 - `app/api/`: health, model info, prediction, batch, explain and history routes.
 
 ## API contract
-- `GET /health`: separate model, SHAP and MongoDB readiness fields.
+- `GET /health/live`: process liveness only; it does not depend on MongoDB or model artifacts.
+- `GET /health` and `GET /health/ready`: model, SHAP and MongoDB readiness. They return `503` with component states when storage is unconfigured/unavailable or artifacts fail verification.
 - `GET /model-info`: immutable model name/version, target, threshold, calibration note and held-out test snapshot.
 - `POST /predict`, `POST /predict/batch`: existing inference behavior; optional `?persist=true&save_input_snapshot=false&save_shap_explanation=false` history save. Batch requests can pass each valid input's original CSV row number and submitted/invalid row counts.
 - `POST /explain`: SHAP output on the raw log-odds scale.
@@ -37,7 +38,7 @@
 - By default, borrower inputs are not stored (`input_snapshot: null`). Store the ten validated feature values only when `save_input_snapshot=true`; no identity fields are accepted or collected.
 - Individual SHAP data is stored only when `save_shap_explanation=true`. Retain feature attributions and explanation metadata without transformed borrower feature values. List endpoints do not load either snapshot or SHAP details.
 - No seed data. History is empty until actual predictions are saved.
-- MongoDB unavailable: `/health` reports degraded and history routes return `503`; inference and SHAP remain usable.
+- MongoDB unavailable or unconfigured: readiness reports degraded and history routes return `503`; `/health/live` remains available while prediction and SHAP endpoints remain usable when artifacts are ready.
 
 ## Frontend module boundaries
 - `frontend/src/App.tsx`: React Router routes with lazy page loading.

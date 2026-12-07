@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import EXPECTED_THRESHOLD, Settings
+from app.core.config import DEFAULT_CORS_ORIGINS, EXPECTED_THRESHOLD, Settings, _parse_cors_origins
 from app.main import app, create_app
 
 
@@ -108,12 +108,15 @@ def test_home_health_and_openapi(client: TestClient):
     assert home.json()["status"] == "running"
 
     health = client.get("/health")
-    assert health.status_code == 200
+    assert health.status_code == 503
     health_body = health.json()
-    assert health_body["status"] == "healthy"
+    assert health_body["status"] == "degraded"
     assert health_body["model_loaded"] is True
     assert health_body["shap_loaded"] is True
     assert health_body["artifacts_verified"] is True
+    assert health_body["mongodb_status"] == "not_configured"
+    assert client.get("/health/live").json() == {"status": "alive"}
+    assert client.get("/health/ready").status_code == 503
 
     docs = client.get("/docs")
     assert docs.status_code == 200
@@ -121,7 +124,7 @@ def test_home_health_and_openapi(client: TestClient):
     openapi = client.get("/openapi.json")
     assert openapi.status_code == 200
     paths = openapi.json()["paths"]
-    for route in ["/", "/health", "/model-info", "/predict", "/predict/batch", "/explain"]:
+    for route in ["/", "/health", "/health/live", "/health/ready", "/model-info", "/predict", "/predict/batch", "/explain"]:
         assert route in paths
 
 
@@ -331,9 +334,10 @@ def test_shap_explanation_shape_direction_and_additivity(client: TestClient):
         "http://127.0.0.1:5173",
         "http://localhost:5174",
         "http://127.0.0.1:5174",
+        "https://credi-scope-mu.vercel.app",
     ],
 )
-def test_cors_allows_local_dev_origins(client: TestClient, origin: str):
+def test_cors_allows_configured_origins(client: TestClient, origin: str):
     allowed = client.options(
         "/predict",
         headers={
@@ -354,6 +358,14 @@ def test_cors_blocks_unknown_origin(client: TestClient):
         },
     )
     assert "access-control-allow-origin" not in disallowed.headers
+
+
+def test_cors_origin_parser_handles_quotes_whitespace_and_rejects_wildcards():
+    assert _parse_cors_origins('" https://example.test , \'https://other.example\' , * "') == (
+        "https://example.test",
+        "https://other.example",
+    )
+    assert "https://credi-scope-mu.vercel.app" in DEFAULT_CORS_ORIGINS
 
 
 def test_logs_never_contain_borrower_inputs(client: TestClient, caplog):
