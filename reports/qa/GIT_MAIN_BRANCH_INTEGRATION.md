@@ -21,4 +21,13 @@ Fetched `origin/main` and `origin/master` before integration. Current remote tip
 
 ## Verification record
 
-Integration commit IDs, post-merge tests, cleanliness, and remote `main` verification will be appended after the merge is created and pushed. No integration result is claimed by this pre-integration report.
+Created merge commit `f91ce38bcdfb377a74d8e28f2b929e5ed5484f5b` with parents `4d6d7d5faaa000997cc75476a3347d1e98f2a5bc` (`main`) and `b2bb9ade6fe4e1262d2edb160359882075c08795` (audited `master`). Its tree is exactly the audited `master` tree (`d2b5ef19742a0a618e7caa02d12c50d72a1673ea`); both old commit histories remain reachable.
+
+The isolated merge worktree passed:
+
+- Backend compile and full suite: **58 passed, 2 URI-gated live database tests skipped**, one existing deprecation warning.
+- `uv pip check`: passed.
+- Frontend `npm ci`, typecheck, lint, **58 tests across 15 files**, production build, and `npm audit`: passed; zero reported vulnerabilities.
+- `git diff --check`: passed; worktree was clean after verification.
+
+The original linked `main` worktree's ignored `backend/.venv` and untracked `backend/run_local.sh` remain untouched. Remote push and post-push remote-ref verification are the final outstanding Git steps.
